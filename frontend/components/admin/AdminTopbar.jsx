@@ -84,6 +84,7 @@ export default function AdminTopbar({
                     <input
                         type="search"
                         placeholder="Search products, orders, customers..."
+                        style={{outline:'none'}}
                         className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
                     />
 

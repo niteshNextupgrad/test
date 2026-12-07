@@ -1,0 +1,11 @@
+import express from 'express';
+import { protect } from '../middleware/auth.middleware.js';
+import { createReturnRequest, getMyReturnRequests, createRefundRequest, getMyRefundRequests, subscribeNewsletter, unsubscribeNewsletter } from '../controllers/commerce-workflow.controller.js';
+const router = express.Router();
+router.post('/newsletter/subscribe', subscribeNewsletter);
+router.post('/newsletter/unsubscribe/:token', unsubscribeNewsletter);
+router.post('/returns', protect, createReturnRequest);
+router.get('/returns/me', protect, getMyReturnRequests);
+router.post('/refunds', protect, createRefundRequest);
+router.get('/refunds/me', protect, getMyRefundRequests);
+export default router;

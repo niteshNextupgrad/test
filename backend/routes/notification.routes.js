@@ -1,0 +1,11 @@
+import express from 'express';
+import { protect } from '../middleware/auth.middleware.js';
+import { getMyNotifications, markNotificationRead, markAllNotificationsRead, savePushSubscription, removePushSubscription } from '../controllers/notification.controller.js';
+const router = express.Router();
+router.use(protect);
+router.get('/', getMyNotifications);
+router.patch('/read-all', markAllNotificationsRead);
+router.patch('/:id/read', markNotificationRead);
+router.post('/push-subscriptions', savePushSubscription);
+router.delete('/push-subscriptions', removePushSubscription);
+export default router;

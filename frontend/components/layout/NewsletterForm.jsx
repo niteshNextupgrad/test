@@ -1,0 +1,5 @@
+'use client';
+import {useState} from 'react';
+import {toast} from 'sonner';
+import {subscribeNewsletter} from '@/services/api';
+export default function NewsletterForm(){const [email,setEmail]=useState(''),[busy,setBusy]=useState(false);const submit=async(e)=>{e.preventDefault();setBusy(true);try{const r=await subscribeNewsletter(email);if(!r.success)throw Error(r.message);toast.success('You are subscribed to store updates');setEmail('');}catch(err){toast.error(err.response?.data?.message||err.message||'Could not subscribe');}finally{setBusy(false);}};return <form onSubmit={submit} className="mt-6 flex max-w-md gap-2"><input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Your email address" className="min-w-0 flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-2.5 text-sm text-white placeholder:text-white/50 outline-none focus:border-white/60"/><button disabled={busy} className="rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-brand-900 disabled:opacity-50">{busy?'Joining...':'Subscribe'}</button></form>}

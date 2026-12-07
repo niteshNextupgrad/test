@@ -1,0 +1,207 @@
+import mongoose from "mongoose";
+import Order from "../models/order.model.js";
+import Cart from "../models/cart.model.js";
+import Product from "../models/product.model.js";
+import Coupon from "../models/coupon.model.js";
+import Payment from "../models/payment.model.js";
+import StoreSetting from "../models/store-setting.model.js";
+import Campaign from "../models/campaign.model.js";
+import { notifyOrderStatus } from "../services/notification.service.js";
+import { sendResponse } from "./auth.controller.js";
+
+const ADMIN_ROLES = ["admin", "superadmin", "product_manager", "order_manager", "support_staff", "marketing_manager"];
+const ORDER_STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
+const FREE_SHIPPING_AT = 500;
+const SHIPPING_FEE = 99;
+
+const restoreStock = async (orderItems) => {
+  await Promise.all(orderItems.map((item) => Product.updateOne({ _id: item.productId }, { $inc: { stock: item.quantity } })));
+};
+
+const cancelOrderRecord = async (order) => {
+  if (order.orderStatus === "CANCELLED") return { error: "Order is already cancelled" };
+  if (["SHIPPED", "DELIVERED"].includes(order.orderStatus)) return { error: "A shipped or delivered order cannot be cancelled" };
+  if (order.isPaid) return { error: "This order is already paid. Process a verified refund before cancelling it." };
+  order.orderStatus = "CANCELLED";
+  order.isCancelled = true;
+  order.cancelledAt = new Date();
+  await order.save();
+  await restoreStock(order.orderItems);
+  // A failed/abandoned checkout returns its reserved items to the customer's active cart.
+  if (order.cartId) {
+    const checkedOutCart = await Cart.findById(order.cartId);
+    if (checkedOutCart && checkedOutCart.status === "checkedout") {
+      const activeCart = await Cart.findOne({ userId: order.user, status: "active" });
+      if (activeCart && String(activeCart._id) !== String(checkedOutCart._id)) {
+        for (const oldItem of checkedOutCart.items) {
+          const same = activeCart.items.find((item) => String(item.productId) === String(oldItem.productId)
+            && String(item.variant?.size || "") === String(oldItem.variant?.size || "")
+            && String(item.variant?.color || "") === String(oldItem.variant?.color || "")
+            && String(item.variant?.material || "") === String(oldItem.variant?.material || ""));
+          if (same) same.quantity += oldItem.quantity;
+          else activeCart.items.push({ productId: oldItem.productId, quantity: oldItem.quantity, variant: oldItem.variant || {} });
+        }
+        await activeCart.save();
+        await checkedOutCart.deleteOne();
+      } else {
+        checkedOutCart.status = "active";
+        await checkedOutCart.save();
+      }
+    }
+  }
+  if (order.couponCode) await Coupon.updateOne({ code: order.couponCode }, { $pull: { usedBy: order.user } });
+  await Payment.updateMany({ orderId: order._id, status: "PENDING" }, { $set: { status: "FAILED" } });
+  return { order };
+};
+
+export const getOrders = async (req, res) => {
+  try {
+    const query = ADMIN_ROLES.includes(req.user.role) ? {} : { user: req.user.id };
+    const orders = await Order.find(query).populate("user", "name email").sort({ createdAt: -1 });
+    return sendResponse(res, 200, true, "Orders fetched successfully", orders);
+  } catch (error) { return sendResponse(res, 500, false, error.message); }
+};
+
+export const getOrder = async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id).populate("user", "name email");
+    if (!order) return sendResponse(res, 404, false, "Order not found");
+    const ownerId = order.user?._id?.toString() || order.user?.toString();
+    if (ownerId !== req.user.id && !ADMIN_ROLES.includes(req.user.role)) return sendResponse(res, 403, false, "Not authorized to view this order");
+    return sendResponse(res, 200, true, "Order fetched successfully", order);
+  } catch (error) { return sendResponse(res, 400, false, "Invalid order ID"); }
+};
+
+export const createOrder = async (req, res) => {
+  const stockUpdates = [];
+  let createdOrder = null;
+  let couponUsed = false;
+  let usedCouponCode = "";
+  try {
+    const { shippingAddress, paymentMethod, couponCode = "", campaignId = null } = req.body;
+    if (!["COD", "ONLINE"].includes(paymentMethod)) return sendResponse(res, 400, false, "Select a valid payment method");
+    const requiredAddressFields = ["firstName", "lastName", "address", "city", "state", "postalCode", "country", "phone"];
+    if (!shippingAddress || requiredAddressFields.some((key) => !String(shippingAddress[key] || "").trim())) {
+      return sendResponse(res, 400, false, "Complete all required shipping address fields");
+    }
+
+    const cart = await Cart.findOne({ userId: req.user.id, status: "active" }).populate("items.productId");
+    if (!cart || !cart.items.length) return sendResponse(res, 400, false, "Cart is empty");
+
+    let itemsPrice = 0;
+    const orderItems = [];
+    for (const cartItem of cart.items) {
+      const product = cartItem.productId;
+      const quantity = Number(cartItem.quantity);
+      if (!product || !product.isActive || !product.isAvailable) throw new Error("One of the products in your cart is unavailable");
+      if (!Number.isInteger(quantity) || quantity < 1) throw new Error(`Invalid quantity for ${product.name}`);
+      const variant = cartItem.variant || {};
+      const requestedVariantKeys = ["size", "color", "material"].filter((key) => variant[key]);
+      if (requestedVariantKeys.length && (!product.variants?.length || !product.variants.some((option) => requestedVariantKeys.every((key) => String(option[key] || "") === String(variant[key]))))) {
+        throw new Error(`Selected variant for ${product.name} is no longer available`);
+      }
+      const unitPrice = product.discountedPrice != null && product.discountedPrice < product.price ? product.discountedPrice : product.price;
+      orderItems.push({ productId: product._id, name: product.name, price: unitPrice, quantity, variant, image: product.images?.[0] || "" });
+      itemsPrice += unitPrice * quantity;
+    }
+
+    let discountPrice = 0;
+    let coupon = null;
+    const normalizedCode = String(couponCode || "").trim().toLowerCase();
+    if (normalizedCode) {
+      coupon = await Coupon.findOne({ code: normalizedCode, isActive: true, startsAt: { $lte: new Date() }, expiresAt: { $gte: new Date() } });
+      if (!coupon) return sendResponse(res, 400, false, "Coupon is invalid, inactive or expired");
+      if (coupon.usageLimit > 0 && coupon.usedBy.length >= coupon.usageLimit) return sendResponse(res, 400, false, "Coupon usage limit has been reached");
+      if (coupon.usedBy.some((id) => String(id) === req.user.id)) return sendResponse(res, 400, false, "You have already used this coupon");
+      if (itemsPrice < coupon.minOrderPrice) return sendResponse(res, 400, false, `Minimum order amount of ₹${coupon.minOrderPrice} required`);
+      discountPrice = coupon.discountType === "percentage" ? itemsPrice * coupon.discountValue / 100 : coupon.discountValue;
+      discountPrice = Math.min(Number(discountPrice.toFixed(2)), itemsPrice);
+      usedCouponCode = coupon.code;
+    }
+
+    // Reserve stock only after validating the cart and coupon.
+    for (const item of orderItems) {
+      const updated = await Product.findOneAndUpdate(
+        { _id: item.productId, isActive: true, isAvailable: true, stock: { $gte: item.quantity } },
+        { $inc: { stock: -item.quantity } },
+        { new: true }
+      );
+      if (!updated) throw new Error(`Insufficient stock for ${item.name}`);
+      stockUpdates.push({ productId: item.productId, quantity: item.quantity });
+    }
+
+    const settings = await StoreSetting.find({ key: { $in: ["freeShippingThreshold", "shippingFee"] } }).lean();
+    const config = Object.fromEntries(settings.map((item) => [item.key, item.value]));
+    const freeShippingAt = Number(config.freeShippingThreshold ?? FREE_SHIPPING_AT);
+    const shippingFee = Number(config.shippingFee ?? SHIPPING_FEE);
+    const taxableAmount = Math.max(0, itemsPrice - discountPrice);
+    const taxPrice = 0;
+    const shippingPrice = taxableAmount >= freeShippingAt ? 0 : shippingFee;
+    const totalPrice = Number((taxableAmount + taxPrice + shippingPrice).toFixed(2));
+
+    createdOrder = await Order.create({
+      user: req.user.id, cartId: cart._id, campaignId: mongoose.isValidObjectId(campaignId) ? campaignId : null, orderItems, shippingAddress, paymentMethod,
+      itemsPrice: Number(itemsPrice.toFixed(2)), discountPrice, couponCode: usedCouponCode,
+      taxPrice, shippingPrice, totalPrice,
+    });
+
+    if (coupon) {
+      await Coupon.updateOne({ _id: coupon._id }, { $addToSet: { usedBy: req.user.id } });
+      couponUsed = true;
+    }
+    cart.status = "checkedout";
+    await cart.save();
+    if (createdOrder.campaignId) { try { await Campaign.updateOne({ _id: createdOrder.campaignId, status: "Active", startDate: { $lte: new Date() }, endDate: { $gte: new Date() } }, { $inc: { conversions: 1, revenue: createdOrder.totalPrice } }); } catch (metricError) { console.error("Campaign conversion tracking failed:", metricError.message); } }
+    if (createdOrder.paymentMethod === "COD") await notifyOrderStatus(createdOrder, "PENDING", "");
+    return sendResponse(res, 201, true, "Order created successfully", createdOrder);
+  } catch (error) {
+    if (createdOrder?._id) await Order.findByIdAndDelete(createdOrder._id);
+    if (couponUsed && usedCouponCode) await Coupon.updateOne({ code: usedCouponCode }, { $pull: { usedBy: req.user.id } });
+    await restoreStock(stockUpdates);
+    return sendResponse(res, 400, false, error.message || "Unable to create order");
+  }
+};
+
+export const cancelOrder = async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id);
+    if (!order) return sendResponse(res, 404, false, "Order not found");
+    if (String(order.user) !== req.user.id && !ADMIN_ROLES.includes(req.user.role)) return sendResponse(res, 403, false, "Not authorized to cancel this order");
+    const previousStatus = order.orderStatus;
+    const result = await cancelOrderRecord(order);
+    if (result.error) return sendResponse(res, 400, false, result.error);
+    await notifyOrderStatus(result.order, "CANCELLED", previousStatus, req.user.role === "customer" ? "customer" : "store");
+    return sendResponse(res, 200, true, "Order cancelled successfully", result.order);
+  } catch (error) { return sendResponse(res, 500, false, error.message); }
+};
+
+export const updateOrderStatus = async (req, res) => {
+  try {
+    const { orderStatus } = req.body;
+    if (!ORDER_STATUSES.includes(orderStatus)) return sendResponse(res, 400, false, "Invalid order status");
+    const order = await Order.findById(req.params.id);
+    if (!order) return sendResponse(res, 404, false, "Order not found");
+    const previousStatus = order.orderStatus;
+    if (orderStatus === "CANCELLED") {
+      const result = await cancelOrderRecord(order);
+      if (result.error) return sendResponse(res, 400, false, result.error);
+      await notifyOrderStatus(result.order, "CANCELLED", previousStatus, req.user.role === "customer" ? "customer" : "store");
+      return sendResponse(res, 200, true, "Order cancelled successfully", result.order);
+    }
+    if (order.orderStatus === "CANCELLED") return sendResponse(res, 400, false, "A cancelled order cannot be reopened");
+    order.orderStatus = orderStatus;
+    order.isDelivered = orderStatus === "DELIVERED";
+    order.deliveredAt = order.isDelivered ? new Date() : null;
+    if (order.isDelivered && order.paymentMethod === "COD" && !order.isPaid) { order.isPaid = true; order.paidAt = new Date(); order.paymentResult = { id: `COD-${order._id}`, status: "COD_COLLECTED", update_time: new Date().toISOString() }; }
+    await order.save();
+    await notifyOrderStatus(order, orderStatus, previousStatus, req.user.role === "customer" ? "customer" : "store");
+    return sendResponse(res, 200, true, "Order status updated successfully", order);
+  } catch (error) { return sendResponse(res, 400, false, error.message); }
+};
+
+export const getMyOrders = async (req, res) => {
+  try {
+    const orders = await Order.find({ user: req.user.id }).sort({ createdAt: -1 });
+    return sendResponse(res, 200, true, "My orders fetched successfully", orders);
+  } catch (error) { return sendResponse(res, 500, false, error.message); }
+};

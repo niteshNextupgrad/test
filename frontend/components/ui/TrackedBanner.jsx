@@ -1,0 +1,6 @@
+'use client';
+import Link from 'next/link';
+import {useEffect} from 'react';
+import {ArrowRight} from 'lucide-react';
+import {trackBannerEvent} from '@/services/api';
+export default function TrackedBanner({banner}){useEffect(()=>{if(banner?.campaignId)trackBannerEvent(banner._id,'impression').catch(()=>{});},[banner]);return <Link href={banner.link} onClick={()=>{if(banner?.campaignId){try{localStorage.setItem('mystore_campaign_id',String(banner.campaignId));}catch{}trackBannerEvent(banner._id,'click').catch(()=>{});}}} className="group relative block min-h-[260px] overflow-hidden rounded-3xl bg-brand-900 text-white"><img src={banner.image} alt={banner.title} className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.02]"/><div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/10"/><div className="relative max-w-2xl px-8 py-14 md:px-16 md:py-20"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">Featured promotion</p><h2 className="mt-3 text-4xl font-semibold leading-tight md:text-5xl">{banner.title}</h2>{banner.subtitle&&<p className="mt-4 max-w-lg text-white/80">{banner.subtitle}</p>}<span className="btn-light mt-8 inline-flex px-8 py-4">Explore now <ArrowRight className="h-4 w-4"/></span></div></Link>}

@@ -5,6 +5,7 @@ import crypto from "crypto";
 import Razorpay from "razorpay";
 import { sendResponse } from "../controllers/auth.controller.js";
 import { createUserNotification } from "../services/notification.service.js";
+import { recordCampaignConversion } from "../services/campaign-tracking.service.js";
 
 const ADMIN_ROLES = ["admin", "superadmin", "product_manager", "order_manager", "support_staff", "marketing_manager"];
 
@@ -98,6 +99,7 @@ export const verifyRazorpayPayment = async (req, res) => {
     order.paidAt = new Date();
     order.paymentResult = { id: razorpay_payment_id, status: "SUCCESS", update_time: new Date().toISOString() };
     await order.save();
+    if (order.campaignId) await recordCampaignConversion(order);
     await createUserNotification({ userId: order.user, title: "Payment successful", message: "Your payment was successful and your order has been placed.", link: `/profile/orders/${order._id}`, orderId: order._id, dedupeKey: `order:${order._id}:payment-success` });
     return sendResponse(res, 200, true, "Payment verified successfully", { payment, order });
   } catch (error) { return sendResponse(res, 500, false, error.message); }
@@ -152,6 +154,7 @@ export const updatePaymentStatus = async (req, res) => {
           update_time: new Date().toISOString(),
         };
         await order.save();
+        if (order.campaignId) await recordCampaignConversion(order);
       }
     }
 
@@ -206,6 +209,7 @@ export const razorpayWebhook = async (req, res) => {
             }
           } else if (order) {
             await Order.updateOne({ _id: order._id }, { $set: { isPaid: true, paidAt: new Date(), paymentResult: { id: entity.id, status: 'SUCCESS', update_time: new Date().toISOString() } } });
+            if (order.campaignId) await recordCampaignConversion(order);
             await createUserNotification({ userId: order.user, title: "Payment successful", message: "Your payment was successful and your order has been placed.", link: `/profile/orders/${order._id}`, orderId: order._id, dedupeKey: `order:${order._id}:payment-success` });
           }
         }

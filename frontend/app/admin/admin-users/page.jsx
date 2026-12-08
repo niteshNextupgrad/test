@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Search, RefreshCw, UserCog, Trash2, ShieldCheck } from 'lucide-react';
+import { RefreshCw, ShieldCheck, Trash2, Users, UserCog } from 'lucide-react';
 import useAuth from '@/hooks/useAuth';
+import AdminDataTable from '@/components/admin/AdminDataTable';
 import { getAdminUsers, updateAdminUser, deleteAdminUser } from '@/services/api';
 
 const roles = ['customer', 'seller', 'admin', 'superadmin', 'product_manager', 'order_manager', 'support_staff', 'marketing_manager'];
@@ -11,17 +12,106 @@ const roleLabel = (value) => value?.replaceAll('_', ' ') || 'customer';
 
 export default function AdminUsersPage() {
   const { user } = useAuth();
-  const [users, setUsers] = useState([]); const [search, setSearch] = useState(''); const [loading, setLoading] = useState(true); const [savingId, setSavingId] = useState(''); const [pendingRoles, setPendingRoles] = useState({}); const [deleting, setDeleting] = useState(null);
-  const load = async () => { setLoading(true); try { const response = await getAdminUsers({ limit: 100 }); if (!response?.success) throw new Error(response?.message || 'Unable to load admin users'); setUsers(Array.isArray(response.data) ? response.data : []); setPendingRoles({}); } catch (error) { toast.error(error?.response?.data?.message || error.message || 'Unable to load users'); } finally { setLoading(false); } };
-  useEffect(() => { load(); }, []);
-  const filtered = useMemo(() => users.filter((item) => [item.name, item.email, item.role].some((value) => String(value || '').toLowerCase().includes(search.trim().toLowerCase()))), [users, search]);
-  const saveRole = async (item) => { const role = pendingRoles[item._id]; if (!role || role === item.role) return; setSavingId(item._id); try { const response = await updateAdminUser(item._id, { role }); if (!response?.success) throw new Error(response?.message || 'Role update failed'); setUsers((current) => current.map((userItem) => userItem._id === item._id ? response.data : userItem)); setPendingRoles((current) => { const next = { ...current }; delete next[item._id]; return next; }); toast.success('User role updated'); } catch (error) { toast.error(error?.response?.data?.message || error.message || 'Unable to update role'); } finally { setSavingId(''); } };
-  const remove = async () => { if (!deleting) return; try { const response = await deleteAdminUser(deleting._id); if (!response?.success) throw new Error(response?.message || 'Delete failed'); setUsers((current) => current.filter((item) => item._id !== deleting._id)); toast.success('User deleted'); setDeleting(null); } catch (error) { toast.error(error?.response?.data?.message || error.message || 'Unable to delete user'); } };
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState('');
+  const [pendingRoles, setPendingRoles] = useState({});
+  const [deleting, setDeleting] = useState(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
 
-  return <div className="space-y-6"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><h1 className="text-2xl font-bold text-gray-900">Admin Users</h1><p className="mt-1 text-sm text-gray-500">Review accounts and assign access roles. Only superadmins can manage this page.</p></div><button onClick={load} className="inline-flex items-center gap-2 self-start rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold"><RefreshCw size={16}/>Refresh</button></div>
-    <div className="grid gap-4 sm:grid-cols-3"><div className="rounded-2xl border border-gray-200 bg-white p-5"><p className="text-sm text-gray-500">Total accounts</p><p className="mt-2 text-2xl font-bold">{users.length}</p></div><div className="rounded-2xl border border-gray-200 bg-white p-5"><p className="text-sm text-gray-500">Admin accounts</p><p className="mt-2 text-2xl font-bold">{users.filter((item) => item.role !== 'customer' && item.role !== 'seller').length}</p></div><div className="rounded-2xl border border-gray-200 bg-white p-5"><p className="text-sm text-gray-500">Verified accounts</p><p className="mt-2 text-2xl font-bold">{users.filter((item) => item.isVerified).length}</p></div></div>
-    <div className="rounded-2xl border border-gray-200 bg-white p-4"><div className="relative max-w-xl"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email or role..." className="w-full rounded-xl border border-gray-200 py-3 pl-10 pr-4 text-sm outline-none focus:border-emerald-500"/></div></div>
-    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white"><div className="border-b border-gray-100 px-5 py-4"><h2 className="font-semibold text-gray-900">User accounts</h2><p className="mt-1 text-xs text-gray-500">{filtered.length} matching accounts</p></div>{loading ? <div className="p-12 text-center text-sm text-gray-500">Loading accounts...</div> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left"><thead className="bg-gray-50 text-xs uppercase text-gray-500"><tr><th className="px-5 py-4">User</th><th className="px-5 py-4">Current role</th><th className="px-5 py-4">Change role</th><th className="px-5 py-4">Verified</th><th className="px-5 py-4 text-right">Actions</th></tr></thead><tbody className="divide-y divide-gray-100">{filtered.map((item) => <tr key={item._id} className="hover:bg-gray-50"><td className="px-5 py-4"><p className="font-semibold text-gray-900">{item.name}</p><p className="mt-1 text-xs text-gray-500">{item.email}</p></td><td className="px-5 py-4"><span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold capitalize text-emerald-700"><ShieldCheck size={13}/>{roleLabel(item.role)}</span></td><td className="px-5 py-4"><select disabled={item._id === user?._id || item.role === 'superadmin'} value={pendingRoles[item._id] ?? item.role} onChange={(e) => setPendingRoles((current) => ({ ...current, [item._id]: e.target.value }))} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm capitalize disabled:bg-gray-100">{roles.map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}</select></td><td className="px-5 py-4 text-sm text-gray-600">{item.isVerified ? 'Verified' : 'Not verified'}</td><td className="px-5 py-4"><div className="flex justify-end gap-2">{pendingRoles[item._id] && pendingRoles[item._id] !== item.role && <button disabled={savingId === item._id} onClick={() => saveRole(item)} className="rounded-lg bg-gray-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{savingId === item._id ? 'Saving...' : 'Save role'}</button>}<button disabled={item._id === user?._id || item.role === 'superadmin'} onClick={() => setDeleting(item)} className="rounded-lg border border-red-100 p-2 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-30" title="Delete user"><Trash2 size={16}/></button></div></td></tr>)}</tbody></table>{filtered.length === 0 && <p className="p-10 text-center text-sm text-gray-500">No accounts match your search.</p>}</div>}</div>
-    {deleting && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4"><div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-600"><Trash2 size={20}/></div><h2 className="mt-4 text-lg font-bold">Delete account?</h2><p className="mt-2 text-sm text-gray-500">Permanently delete <strong>{deleting.email}</strong>? This cannot be undone.</p><div className="mt-6 flex justify-end gap-3"><button onClick={() => setDeleting(null)} className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold">Cancel</button><button onClick={remove} className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white">Delete account</button></div></div></div>}
-  </div>;
+  const load = async () => {
+    setLoading(true);
+    try {
+      const response = await getAdminUsers({ limit: 500 });
+      if (!response?.success) throw new Error(response?.message || 'Unable to load accounts');
+      setUsers(Array.isArray(response.data) ? response.data : []);
+      setPendingRoles({});
+    } catch (error) {
+      toast.error(error?.response?.data?.message || error.message || 'Unable to load users');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const saveRole = async (item) => {
+    const role = pendingRoles[item._id];
+    if (!role || role === item.role) return;
+    setSavingId(item._id);
+    try {
+      const response = await updateAdminUser(item._id, { role });
+      if (!response?.success) throw new Error(response?.message || 'Role update failed');
+      setUsers((current) => current.map((entry) => entry._id === item._id ? response.data : entry));
+      setPendingRoles((current) => { const next = { ...current }; delete next[item._id]; return next; });
+      toast.success('User role updated');
+    } catch (error) {
+      toast.error(error?.response?.data?.message || error.message || 'Unable to update role');
+    } finally {
+      setSavingId('');
+    }
+  };
+
+  const remove = async () => {
+    if (!deleting) return;
+    setDeletingBusy(true);
+    try {
+      const response = await deleteAdminUser(deleting._id);
+      if (!response?.success) throw new Error(response?.message || 'Delete failed');
+      setUsers((current) => current.filter((item) => item._id !== deleting._id));
+      toast.success('Account deleted');
+      setDeleting(null);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || error.message || 'Unable to delete account');
+    } finally {
+      setDeletingBusy(false);
+    }
+  };
+
+  const adminCount = users.filter((item) => !['customer', 'seller'].includes(item.role)).length;
+  const verifiedCount = users.filter((item) => item.isVerified).length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-700">Access management</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">User accounts</h1>
+          <p className="mt-1 text-sm text-slate-500">Review real registered accounts and manage account roles.</p>
+        </div>
+        <button onClick={load} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50">
+          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Refresh
+        </button>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat icon={Users} label="Registered accounts" value={users.length} />
+        <Stat icon={UserCog} label="Admin accounts" value={adminCount} />
+        <Stat icon={ShieldCheck} label="Verified accounts" value={verifiedCount} />
+      </div>
+
+      <AdminDataTable
+        data={users}
+        loading={loading}
+        rowKey="_id"
+        searchPlaceholder="Search name, email or role..."
+        emptyMessage="No user accounts found."
+        filters={[{ key: 'role', label: 'Role', options: roles.map((role) => ({ value: role, label: roleLabel(role) })) }]}
+        columns={[
+          { key: 'name', label: 'Customer / user', value: (item) => `${item.name || ''} ${item.email || ''}`, render: (item) => <div><p className="font-semibold text-slate-900">{item.name || 'Unnamed account'}</p><p className="mt-1 text-xs text-slate-500">{item.email}</p></div> },
+          { key: 'role', label: 'Current role', value: (item) => roleLabel(item.role), render: (item) => <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold capitalize text-emerald-700"><ShieldCheck size={13} />{roleLabel(item.role)}</span> },
+          { key: 'changeRole', label: 'Change role', sortable: false, searchable: false, render: (item) => <div className="flex flex-wrap items-center gap-2"><select disabled={item._id === user?._id || item.role === 'superadmin'} value={pendingRoles[item._id] ?? item.role} onChange={(event) => setPendingRoles((current) => ({ ...current, [item._id]: event.target.value }))} className="max-w-[180px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs capitalize disabled:bg-slate-100">{roles.map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}</select>{pendingRoles[item._id] && pendingRoles[item._id] !== item.role && <button disabled={savingId === item._id} onClick={() => saveRole(item)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{savingId === item._id ? 'Saving...' : 'Save'}</button>}</div> },
+          { key: 'isVerified', label: 'Verification', value: (item) => item.isVerified ? 'Verified' : 'Not verified', render: (item) => <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.isVerified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{item.isVerified ? 'Verified' : 'Not verified'}</span> },
+          { key: 'createdAt', label: 'Joined', value: (item) => item.createdAt ? new Date(item.createdAt).getTime() : 0, render: (item) => <span className="whitespace-nowrap text-xs text-slate-500">{item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : '—'}</span> },
+          { key: 'actions', label: 'Actions', sortable: false, searchable: false, render: (item) => <button disabled={item._id === user?._id || item.role === 'superadmin'} onClick={() => setDeleting(item)} title="Delete account" className="rounded-lg border border-rose-100 p-2 text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-30"><Trash2 size={15} /></button> },
+        ]}
+      />
+
+      {deleting && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/50 p-4"><div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><div className="flex h-11 w-11 items-center justify-center rounded-full bg-rose-50 text-rose-600"><Trash2 size={20} /></div><h2 className="mt-4 text-lg font-bold text-slate-950">Delete account?</h2><p className="mt-2 text-sm text-slate-500">Permanently delete <strong>{deleting.email}</strong>? This action cannot be undone.</p><div className="mt-6 flex justify-end gap-3"><button onClick={() => setDeleting(null)} disabled={deletingBusy} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold">Cancel</button><button onClick={remove} disabled={deletingBusy} className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{deletingBusy ? 'Deleting...' : 'Delete account'}</button></div></div></div>}
+    </div>
+  );
+}
+
+function Stat({ icon: Icon, label, value }) {
+  return <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><p className="text-sm text-slate-500">{label}</p><span className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700"><Icon size={19} /></span></div><p className="mt-3 text-3xl font-bold tracking-tight text-slate-950">{value.toLocaleString('en-IN')}</p></div>;
 }

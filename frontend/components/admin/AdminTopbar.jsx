@@ -3,6 +3,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 import {
     Menu,
@@ -25,6 +26,7 @@ export default function AdminTopbar({
     const { logout } = useAuth();
 
     const [profileOpen, setProfileOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
     const [loggingOut, setLoggingOut] = useState(false);
 
     const name = user?.name || 'Administrator';
@@ -83,8 +85,15 @@ export default function AdminTopbar({
 
                     <input
                         type="search"
-                        placeholder="Search products, orders, customers..."
-                        style={{outline:'none'}}
+                        value={searchQuery}
+                        onChange={(event) => setSearchQuery(event.target.value)}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter' && searchQuery.trim()) {
+                                router.push(`/admin/products?search=${encodeURIComponent(searchQuery.trim())}`);
+                            }
+                        }}
+                        placeholder="Search products and press Enter..."
+                        aria-label="Search products"
                         className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
                     />
 
@@ -98,13 +107,14 @@ export default function AdminTopbar({
             {/* Right */}
             <div className="flex shrink-0 items-center gap-2 sm:gap-4">
 
-                <button
+                <Link
+                    href="/admin/activity-logs"
                     className="relative rounded-xl p-2.5 text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
-                    aria-label="Notifications"
+                    aria-label="Open activity logs"
+                    title="Activity logs"
                 >
                     <Bell size={19} />
-                    <span className="absolute right-2 top-2 h-2 w-2 rounded-full border-2 border-white bg-emerald-500" />
-                </button>
+                </Link>
 
                 <div className="h-8 w-px bg-gray-200" />
 

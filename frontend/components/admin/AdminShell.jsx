@@ -27,7 +27,7 @@ export default function AdminShell({ children }) {
 
     return (
         <AdminGuard>
-            <div className="min-h-screen bg-[#f7f8fa]">
+            <div className="admin-shell min-h-screen bg-[#f5f6f8]">
 
                 <div className="flex min-h-screen">
 
@@ -46,7 +46,7 @@ export default function AdminShell({ children }) {
                             setMobileOpen={setMobileOpen}
                         />
 
-                        <main className="min-h-[calc(100vh-76px)] p-4 sm:p-6 lg:p-8">
+                        <main className="admin-workspace min-h-[calc(100vh-76px)] p-4 sm:p-6 lg:p-8">
 
                             <div className="mx-auto w-full max-w-[1600px]">
                                 {children}

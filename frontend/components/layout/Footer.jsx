@@ -42,9 +42,13 @@ export default function Footer() {
             <div className="mt-8"><h4 className="text-sm font-semibold">Get product updates and offers</h4><NewsletterForm /></div>
           </div>
 
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7">
+
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-2 lg:col-span-7 lg:grid-cols-3">
+            {/* Shop */}
             <div>
-              <h4 className="mb-5 text-xs font-semibold uppercase tracking-[0.18em] text-gold">Shop</h4>
+              <h4 className="mb-5 text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+                Shop
+              </h4>
               <ul className="space-y-3 text-sm text-white/70">
                 <li><Link href="/shop" className="transition hover:text-white">All products</Link></li>
                 <li><Link href="/shop?sort=newest" className="transition hover:text-white">New arrivals</Link></li>
@@ -52,8 +56,12 @@ export default function Footer() {
                 <li><Link href="/profile" className="transition hover:text-white">My account</Link></li>
               </ul>
             </div>
+
+            {/* Company */}
             <div>
-              <h4 className="mb-5 text-xs font-semibold uppercase tracking-[0.18em] text-gold">Company</h4>
+              <h4 className="mb-5 text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+                Company
+              </h4>
               <ul className="space-y-3 text-sm text-white/70">
                 <li><Link href="/about" className="transition hover:text-white">About us</Link></li>
                 <li><Link href="/contact" className="transition hover:text-white">Contact us</Link></li>
@@ -61,14 +69,30 @@ export default function Footer() {
               </ul>
               <StoreContactInfo />
             </div>
+
+            {/* Customer Support */}
             <div>
-              <h4 className="mb-5 text-xs font-semibold uppercase tracking-[0.18em] text-gold">Legal</h4>
+              <h4 className="mb-5 text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+                Customer Support
+              </h4>
+              <ul className="space-y-3 text-sm text-white/70">
+                <li><Link href="/faq" className="transition hover:text-white">FAQs</Link></li>
+                <li><Link href="/contact" className="transition hover:text-white">Help & Support</Link></li>
+              </ul>
+            </div>
+
+            {/* Legal */}
+            <div>
+              <h4 className="mb-5 text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+                Legal
+              </h4>
               <ul className="space-y-3 text-sm text-white/70">
                 <li><Link href="/privacy" className="transition hover:text-white">Privacy policy</Link></li>
                 <li><Link href="/terms" className="transition hover:text-white">Terms of service</Link></li>
               </ul>
             </div>
           </div>
+
         </div>
 
         <div className="border-t border-white/10">

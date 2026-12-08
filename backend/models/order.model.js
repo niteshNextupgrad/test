@@ -13,6 +13,7 @@ const orderSchema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   cartId: { type: mongoose.Schema.Types.ObjectId, ref: "Cart" },
   campaignId: { type: mongoose.Schema.Types.ObjectId, ref: "Campaign", default: null },
+  campaignConversionTracked: { type: Boolean, default: false },
   orderItems: [orderItemSchema],
   shippingAddress: {
     firstName: String,

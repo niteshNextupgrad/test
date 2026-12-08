@@ -3,15 +3,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Search,
   Star,
   MessageSquare,
   CheckCircle,
   Clock,
-  XCircle,
   Eye,
-  ChevronLeft,
-  ChevronRight,
   X,
   User,
   Package,
@@ -20,10 +16,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getAdminReviews, updateAdminReviewStatus } from '@/services/api';
+import AdminDataTable from '@/components/admin/AdminDataTable';
 
 
-
-const ITEMS_PER_PAGE = 5;
 
 const STATUS_STYLES = {
   Approved: 'bg-green-50 text-green-700',
@@ -34,10 +29,6 @@ const STATUS_STYLES = {
 export default function ReviewsPage() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [ratingFilter, setRatingFilter] = useState('All');
-  const [currentPage, setCurrentPage] = useState(1);
   const [selectedReview, setSelectedReview] = useState(null);
 
   const loadReviews = async () => {
@@ -68,36 +59,6 @@ export default function ReviewsPage() {
     };
   }, [reviews]);
 
-  const filteredReviews = useMemo(() => {
-    return reviews.filter((review) => {
-      const searchValue = search.toLowerCase();
-
-      const searchMatch =
-        review.id.toLowerCase().includes(searchValue) ||
-        review.customer.toLowerCase().includes(searchValue) ||
-        review.email.toLowerCase().includes(searchValue) ||
-        review.product.toLowerCase().includes(searchValue) ||
-        review.title.toLowerCase().includes(searchValue);
-
-      const statusMatch =
-        statusFilter === 'All' || review.status === statusFilter;
-
-      const ratingMatch =
-        ratingFilter === 'All' ||
-        review.rating === Number(ratingFilter);
-
-      return searchMatch && statusMatch && ratingMatch;
-    });
-  }, [reviews, search, statusFilter, ratingFilter]);
-
-  const totalPages = Math.ceil(
-    filteredReviews.length / ITEMS_PER_PAGE
-  );
-
-  const paginatedReviews = filteredReviews.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
 
   const updateReviewStatus = async (review, status) => {
     try {
@@ -192,241 +153,26 @@ export default function ReviewsPage() {
         />
       </div>
 
-      {/* Reviews Table */}
-      <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
-        {/* Search and Filters */}
-        <div className="flex flex-col gap-3 border-b border-gray-100 p-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="relative w-full xl:max-w-sm">
-            <Search
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search customer, product, review..."
-              className="w-full rounded-lg border border-gray-200 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-gray-400 focus:ring-2 focus:ring-gray-100"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:flex">
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-gray-400"
-            >
-              <option value="All">All Status</option>
-              <option value="Approved">Approved</option>
-              <option value="Pending">Pending</option>
-              <option value="Rejected">Rejected</option>
-            </select>
-
-            <select
-              value={ratingFilter}
-              onChange={(e) => {
-                setRatingFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-gray-400"
-            >
-              <option value="All">All Ratings</option>
-              <option value="5">5 Stars</option>
-              <option value="4">4 Stars</option>
-              <option value="3">3 Stars</option>
-              <option value="2">2 Stars</option>
-              <option value="1">1 Star</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Desktop Table */}
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full text-left">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  Customer
-                </th>
-                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  Product
-                </th>
-                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  Rating
-                </th>
-                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  Review
-                </th>
-                <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  Status
-                </th>
-                <th className="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  Action
-                </th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-gray-100">
-              {paginatedReviews.map((review) => (
-                <tr key={review.id} className="transition hover:bg-gray-50">
-                  <td className="px-6 py-4">
-                    <p className="font-semibold text-gray-900">
-                      {review.customer}
-                    </p>
-                    <p className="mt-1 text-xs text-gray-500">
-                      {review.email}
-                    </p>
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <p className="max-w-48 text-sm font-medium text-gray-700">
-                      {review.product}
-                    </p>
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <RatingStars rating={review.rating} />
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <p className="max-w-48 truncate text-sm font-medium text-gray-800">
-                      {review.title}
-                    </p>
-                    <p className="mt-1 max-w-48 truncate text-xs text-gray-500">
-                      {review.comment}
-                    </p>
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <StatusBadge status={review.status} />
-                  </td>
-
-                  <td className="px-6 py-4 text-right">
-                    <button
-                      onClick={() => setSelectedReview(review)}
-                      className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                    >
-                      <Eye size={16} />
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {paginatedReviews.length === 0 && (
-                <tr>
-                  <td colSpan="6" className="px-6 py-12 text-center">
-                    <MessageSquare
-                      className="mx-auto text-gray-300"
-                      size={36}
-                    />
-                    <p className="mt-3 font-medium text-gray-700">
-                      No reviews found
-                    </p>
-                    <p className="mt-1 text-sm text-gray-500">
-                      Try changing your search or filters.
-                    </p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Mobile Cards */}
-        <div className="divide-y divide-gray-100 md:hidden">
-          {paginatedReviews.map((review) => (
-            <div key={review.id} className="space-y-3 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-semibold text-gray-900">
-                    {review.customer}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">
-                    {review.product}
-                  </p>
-                </div>
-                <StatusBadge status={review.status} />
-              </div>
-
-              <RatingStars rating={review.rating} />
-
-              <p className="text-sm font-medium text-gray-800">
-                {review.title}
-              </p>
-
-              <p className="text-sm text-gray-500">
-                {review.comment}
-              </p>
-
-              <button
-                onClick={() => setSelectedReview(review)}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-              >
-                <Eye size={16} />
-                View Details
-              </button>
-            </div>
-          ))}
-
-          {paginatedReviews.length === 0 && (
-            <div className="px-4 py-12 text-center text-sm text-gray-500">
-              No reviews found.
-            </div>
-          )}
-        </div>
-
-        {/* Pagination */}
-        <div className="flex flex-col gap-3 border-t border-gray-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-gray-500">
-            Showing{' '}
-            <strong className="text-gray-900">
-              {filteredReviews.length === 0
-                ? 0
-                : (currentPage - 1) * ITEMS_PER_PAGE + 1}
-              -{Math.min(
-                currentPage * ITEMS_PER_PAGE,
-                filteredReviews.length
-              )}
-            </strong>{' '}
-            of{' '}
-            <strong className="text-gray-900">
-              {filteredReviews.length}
-            </strong>{' '}
-            reviews
-          </p>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeft size={17} />
-            </button>
-
-            <span className="px-2 text-sm font-medium text-gray-700">
-              Page {totalPages === 0 ? 0 : currentPage} of {totalPages}
-            </span>
-
-            <button
-              onClick={() =>
-                setCurrentPage((p) => Math.min(totalPages, p + 1))
-              }
-              disabled={currentPage >= totalPages}
-              className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronRight size={17} />
-            </button>
-          </div>
-        </div>
-      </div>
+      <AdminDataTable
+        data={reviews}
+        loading={loading}
+        rowKey="_id"
+        searchPlaceholder="Search customer, product or review text..."
+        emptyMessage="No reviews match the selected filters."
+        filters={[
+          { key: 'status', label: 'Status', options: ['Approved', 'Pending', 'Rejected'].map((value) => ({ value, label: value })) },
+          { key: 'rating', label: 'Rating', options: [5, 4, 3, 2, 1].map((value) => ({ value: String(value), label: `${value} stars` })), value: (item) => String(item.rating) },
+        ]}
+        columns={[
+          { key: 'customer', label: 'Customer', value: (item) => `${item.customer || ''} ${item.email || ''}` },
+          { key: 'product', label: 'Product' },
+          { key: 'title', label: 'Review', value: (item) => `${item.title || ''} ${item.comment || ''}`, render: (item) => <div className="min-w-[180px]"><p className="font-semibold text-slate-900">{item.title || 'No title'}</p><p className="mt-1 max-w-[240px] truncate text-xs text-slate-500">{item.comment || 'No comment'}</p></div> },
+          { key: 'rating', label: 'Rating', value: (item) => Number(item.rating || 0), render: (item) => <span className="inline-flex items-center gap-1 font-semibold text-slate-700"><Star size={14} className="fill-amber-400 text-amber-400" />{Number(item.rating || 0).toFixed(1)}</span> },
+          { key: 'status', label: 'Status', render: (item) => <StatusBadge status={item.status} /> },
+          { key: 'date', label: 'Submitted', value: (item) => item.date ? new Date(item.date).getTime() : 0, render: (item) => item.date ? new Date(item.date).toLocaleDateString('en-IN') : '—' },
+          { key: 'actions', label: 'Actions', sortable: false, searchable: false, render: (item) => <button onClick={() => setSelectedReview(item)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Eye size={14}/>View</button> },
+        ]}
+      />
 
       {/* Review Details Modal */}
       {selectedReview && (

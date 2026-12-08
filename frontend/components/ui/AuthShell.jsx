@@ -21,7 +21,7 @@ export default function AuthShell({ heading, points, children }) {
           </ul>
         </div>
 
-        <div className="relative grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
+        <div className="relative grid gap-3 sm:grid-cols-3 lg:grid-cols-1 mt-2">
           {[[ShieldCheck, 'Secure account access'], [PackageCheck, 'Order history in one place'], [Heart, 'Save your favourite products']].map(([Icon, label]) => <div key={label} className="flex items-center gap-3 rounded-xl bg-white/10 p-4 ring-1 ring-white/10"><Icon className="h-5 w-5 text-gold"/><span className="text-sm text-white/80">{label}</span></div>)}
         </div>
       </div>

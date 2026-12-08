@@ -5,8 +5,8 @@ import { ChevronRight } from 'lucide-react';
 export default function PageHeader({ title, subtitle, crumbs = [] }) {
   return (
     <div className="border-b border-line bg-sand/60">
-      <div className="container-x py-10 md:py-14">
-        <nav className="mb-4 flex items-center gap-1.5 text-xs text-ink-mute">
+      <div className="container-x py-2 md:py-2 gap-0">
+        <nav className="mb-2 flex items-center gap-1.5 text-xs text-ink-mute">
           <Link href="/" className="hover:text-ink">Home</Link>
           {crumbs.map((c) => (
             <span key={c.label} className="flex items-center gap-1.5">
@@ -15,8 +15,8 @@ export default function PageHeader({ title, subtitle, crumbs = [] }) {
             </span>
           ))}
         </nav>
-        <h1 className="text-3xl font-semibold md:text-5xl">{title}</h1>
-        {subtitle && <p className="mt-3 max-w-xl text-ink-soft">{subtitle}</p>}
+        <h1 className="text-2xl font-semibold md:text-3xl">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-lg text-ink-soft">{subtitle}</p>}
       </div>
     </div>
   );

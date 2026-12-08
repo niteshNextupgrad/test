@@ -1,24 +1,21 @@
 
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Image,
   Plus,
-  Search,
   Eye,
   Pencil,
   Trash2,
   X,
   CalendarDays,
   Monitor,
-  Smartphone,
   ExternalLink,
-  ChevronLeft,
-  ChevronRight,
   ImagePlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import AdminDataTable from '@/components/admin/AdminDataTable';
 import {
   getAdminBanners,
   createAdminBanner,
@@ -27,7 +24,6 @@ import {
   getAdminCampaigns,
   uploadAdminImage,
 } from '@/services/api';
-const ITEMS_PER_PAGE = 5;
 
 const emptyForm = {
   title: '',
@@ -82,9 +78,6 @@ export default function BannersPage() {
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [currentPage, setCurrentPage] = useState(1);
 
   const [showModal, setShowModal] = useState(false);
   const [selectedBanner, setSelectedBanner] = useState(null);
@@ -130,25 +123,6 @@ export default function BannersPage() {
     },
   ];
 
-  const filteredBanners = useMemo(() => {
-    return banners.filter((banner) => {
-      const matchesSearch =
-        banner.title.toLowerCase().includes(search.toLowerCase()) ||
-        banner.placement.toLowerCase().includes(search.toLowerCase());
-
-      const matchesStatus =
-        statusFilter === 'All' || banner.status === statusFilter;
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [banners, search, statusFilter]);
-
-  const totalPages = Math.ceil(filteredBanners.length / ITEMS_PER_PAGE);
-
-  const paginatedBanners = filteredBanners.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
 
   const formatDate = (date) => {
     if (!date) return '—';
@@ -194,7 +168,7 @@ export default function BannersPage() {
         : await createAdminBanner(bannerData);
       if (!response?.success) throw new Error(response?.message || 'Unable to save banner');
       toast.success(response.message || 'Banner saved successfully');
-      setCurrentPage(1); setShowModal(false); setEditingBanner(null); setForm(emptyForm); await loadBanners();
+      setShowModal(false); setEditingBanner(null); setForm(emptyForm); await loadBanners();
     } catch (error) { toast.error(error?.response?.data?.message || error.message || 'Banner could not be saved'); }
     finally { setSaving(false); }
   };
@@ -267,7 +241,7 @@ export default function BannersPage() {
       const response = await deleteAdminBanner(banner._id || banner.id);
       if (!response?.success) throw new Error(response?.message || 'Unable to delete banner');
       setBanners((previous) => previous.filter((item) => item.id !== banner.id));
-      setSelectedBanner(null); setCurrentPage(1); toast.success('Banner deleted successfully');
+      setSelectedBanner(null); toast.success('Banner deleted successfully');
     } catch (error) { toast.error(error?.response?.data?.message || error.message || 'Unable to delete banner'); }
   };
 
@@ -300,262 +274,27 @@ export default function BannersPage() {
         ))}
       </div>
 
-      {/* Banner Table */}
-      <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-gray-100 p-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h2 className="font-semibold text-gray-900">
-              All Banners
-            </h2>
-            <p className="mt-1 text-xs text-gray-500">
-              Manage your store promotional banners.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative">
-              <Search
-                size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="text"
-                placeholder="Search banners..."
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-gray-400 sm:w-60"
-              />
-            </div>
-
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gray-400"
-            >
-              <option value="All">All Status</option>
-              <option value="Active">Active</option>
-              <option value="Scheduled">Scheduled</option>
-              <option value="Inactive">Inactive</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Desktop Table */}
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full min-w-[1100px] text-left">
-            <thead className="bg-gray-50">
-              <tr className="text-xs uppercase tracking-wide text-gray-500">
-                <th className="px-5 py-4 font-semibold">Banner</th>
-                <th className="px-5 py-4 font-semibold">Placement</th>
-                <th className="px-5 py-4 font-semibold">Device</th>
-                <th className="px-5 py-4 font-semibold">Start Date</th>
-                <th className="px-5 py-4 font-semibold">End Date</th>
-                <th className="px-5 py-4 font-semibold">Status</th>
-                <th className="px-5 py-4 text-right font-semibold">Actions</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-gray-100">
-              {paginatedBanners.map((banner) => (
-                <tr key={banner.id} className="transition hover:bg-gray-50/70">
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={banner.image}
-                        alt={banner.title}
-                        className="h-12 w-20 rounded-lg border border-gray-100 object-cover"
-                      />
-                      <div>
-                        <p className="font-semibold text-gray-900">
-                          {banner.title}
-                        </p>
-                        <p className="mt-1 max-w-[220px] truncate text-xs text-gray-500">
-                          {banner.subtitle || 'No subtitle'}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-
-                  <td className="px-5 py-4 text-sm text-gray-600">
-                    {banner.placement}
-                  </td>
-
-                  <td className="px-5 py-4 text-sm text-gray-600">
-                    {banner.device}
-                  </td>
-
-                  <td className="px-5 py-4 text-sm text-gray-600">
-                    {formatDate(banner.startDate)}
-                  </td>
-
-                  <td className="px-5 py-4 text-sm text-gray-600">
-                    {formatDate(banner.endDate)}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <StatusBadge status={banner.status} />
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <div className="flex justify-end gap-1">
-                      <button
-                        onClick={() => setSelectedBanner(banner)}
-                        title="View"
-                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-                      >
-                        <Eye size={17} />
-                      </button>
-
-                      <button
-                        onClick={() => openEditModal(banner)}
-                        title="Edit"
-                        className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
-                      >
-                        <Pencil size={17} />
-                      </button>
-
-                      <button
-                        onClick={() => deleteBanner(banner)}
-                        title="Delete"
-                        className="rounded-lg p-2 text-red-500 hover:bg-red-50"
-                      >
-                        <Trash2 size={17} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-
-              {paginatedBanners.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-5 py-16 text-center">
-                    <Image size={35} className="mx-auto text-gray-300" />
-                    <p className="mt-3 font-medium text-gray-700">
-                      No banners found
-                    </p>
-                    <p className="mt-1 text-sm text-gray-400">
-                      Try changing your search or filter.
-                    </p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Mobile Cards */}
-        <div className="divide-y divide-gray-100 md:hidden">
-          {paginatedBanners.map((banner) => (
-            <div key={banner.id} className="space-y-3 p-4">
-              <div className="flex gap-3">
-                <img
-                  src={banner.image}
-                  alt={banner.title}
-                  className="h-20 w-28 rounded-lg object-cover"
-                />
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-gray-900">
-                    {banner.title}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">
-                    {banner.placement}
-                  </p>
-                  <div className="mt-2">
-                    <StatusBadge status={banner.status} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <p className="text-xs text-gray-400">Device</p>
-                  <p className="mt-1 font-medium text-gray-800">
-                    {banner.device}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-gray-400">Duration</p>
-                  <p className="mt-1 font-medium text-gray-800">
-                    {formatDate(banner.startDate)} - {formatDate(banner.endDate)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 border-t border-gray-100 pt-3">
-                <button
-                  onClick={() => setSelectedBanner(banner)}
-                  className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-                >
-                  <Eye size={17} />
-                </button>
-
-                <button
-                  onClick={() => openEditModal(banner)}
-                  className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
-                >
-                  <Pencil size={17} />
-                </button>
-
-                <button
-                  onClick={() => deleteBanner(banner)}
-                  className="rounded-lg p-2 text-red-500 hover:bg-red-50"
-                >
-                  <Trash2 size={17} />
-                </button>
-              </div>
-            </div>
-          ))}
-
-          {paginatedBanners.length === 0 && (
-            <div className="p-10 text-center text-sm text-gray-500">
-              No banners found.
-            </div>
-          )}
-        </div>
-
-        {/* Pagination */}
-        <div className="flex flex-col gap-3 border-t border-gray-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-gray-500">
-            Showing{' '}
-            {filteredBanners.length === 0
-              ? 0
-              : (currentPage - 1) * ITEMS_PER_PAGE + 1}
-            {' '}to{' '}
-            {Math.min(currentPage * ITEMS_PER_PAGE, filteredBanners.length)}
-            {' '}of {filteredBanners.length} banners
-          </p>
-
-          <div className="flex items-center gap-2">
-            <button
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => p - 1)}
-              className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeft size={17} />
-            </button>
-
-            <span className="text-sm text-gray-600">
-              Page {totalPages === 0 ? 0 : currentPage} of {totalPages}
-            </span>
-
-            <button
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((p) => p + 1)}
-              className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronRight size={17} />
-            </button>
-          </div>
-        </div>
-      </div>
+      <AdminDataTable
+        data={banners}
+        loading={loading}
+        rowKey="_id"
+        searchPlaceholder="Search banner title or placement..."
+        emptyMessage="No banners match the selected filters."
+        filters={[
+          { key: 'status', label: 'Status', options: ['Active', 'Scheduled', 'Inactive'].map((value) => ({ value, label: value })) },
+          { key: 'placement', label: 'Placement', options: ['Homepage Hero', 'Homepage Secondary', 'Promotional Banner', 'Category Banner', 'Mobile Banner'].map((value) => ({ value, label: value })) },
+          { key: 'device', label: 'Device', options: ['All Devices', 'Desktop', 'Mobile'].map((value) => ({ value, label: value })) },
+        ]}
+        columns={[
+          { key: 'title', label: 'Banner', value: (item) => `${item.title || ''} ${item.subtitle || ''}`, render: (item) => <div className="flex min-w-[220px] items-center gap-3"><img src={item.image} alt={item.title} className="h-11 w-16 rounded-lg border border-slate-100 object-cover"/><div><p className="font-semibold text-slate-900">{item.title}</p><p className="mt-1 max-w-[180px] truncate text-xs text-slate-500">{item.subtitle || 'No subtitle'}</p></div></div> },
+          { key: 'placement', label: 'Placement' },
+          { key: 'device', label: 'Device' },
+          { key: 'startDate', label: 'Start date', value: (item) => item.startDate ? new Date(item.startDate).getTime() : 0, render: (item) => formatDate(item.startDate) },
+          { key: 'endDate', label: 'End date', value: (item) => item.endDate ? new Date(item.endDate).getTime() : 0, render: (item) => formatDate(item.endDate) },
+          { key: 'status', label: 'Status', render: (item) => <StatusBadge status={item.status} /> },
+          { key: 'actions', label: 'Actions', sortable: false, searchable: false, render: (item) => <div className="flex items-center gap-1"><button onClick={() => setSelectedBanner(item)} title="Preview banner" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><Eye size={16} /></button><button onClick={() => openEditModal(item)} title="Edit banner" className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"><Pencil size={16} /></button><button onClick={() => deleteBanner(item)} title="Delete banner" className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"><Trash2 size={16} /></button></div> },
+        ]}
+      />
 
       {/* Add / Edit Banner Modal */}
       {showModal && (

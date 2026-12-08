@@ -13,6 +13,26 @@ const refreshApi = axios.create({
     withCredentials: true,
     headers: { 'Content-Type': 'application/json' },
 });
+const getAdminCollection = async (url, params = {}) => {
+    const requestedLimit = Math.min(100, Math.max(1, Number(params.limit) || 100));
+    const firstResponse = await api.get(url, { params: { ...params, page: params.page || 1, limit: requestedLimit } });
+    const first = firstResponse.data;
+    // When a page is explicitly requested, preserve the endpoint's pagination contract.
+    if (params.page !== undefined || !first?.success || !Array.isArray(first.data)) return first;
+    const pages = Math.max(1, Number(first.pages) || 1);
+    if (pages === 1) return first;
+    const remaining = await Promise.all(
+        Array.from({ length: pages - 1 }, (_, index) =>
+            api.get(url, { params: { ...params, page: index + 2, limit: requestedLimit } })
+                .then((response) => response.data)
+        )
+    );
+    const records = [first, ...remaining].flatMap((result) =>
+        result?.success && Array.isArray(result.data) ? result.data : []
+    );
+    return { ...first, data: records, page: 1, pages: 1, total: Number(first.total) || records.length };
+};
+
 
 let refreshPromise = null;
 
@@ -108,7 +128,7 @@ export const uploadAdminImage = async (file, type = 'products') => {
     return response.data;
 };
 
-export const getAdminProducts = async (params = {}) => (await api.get('/admin/products', { params })).data;
+export const getAdminProducts = async (params = {}) => getAdminCollection('/admin/products', params);
 export const createAdminProduct = async (payload) => (await api.post('/admin/products', payload)).data;
 export const updateAdminProduct = async (id, payload) => (await api.put(`/admin/products/${id}`, payload)).data;
 export const deleteAdminProduct = async (id) => (await api.delete(`/admin/products/${id}`)).data;
@@ -124,10 +144,10 @@ export const updateAdminBrand = async (id, payload) => (await api.put(`/admin/br
 export const deleteAdminBrand = async (id) => (await api.delete(`/admin/brands/${id}`)).data;
 export const getAdminReportSummary = async () => (await api.get('/admin/reports/summary')).data;
 export const getAdminDashboard = async () => (await api.get('/admin/dashboard')).data;
-export const getAdminUsers = async (params = {}) => (await api.get('/admin/users', { params })).data;
+export const getAdminUsers = async (params = {}) => getAdminCollection('/admin/users', params);
 export const updateAdminUser = async (id, payload) => (await api.put(`/admin/users/${id}`, payload)).data;
 export const deleteAdminUser = async (id) => (await api.delete(`/admin/users/${id}`)).data;
-export const getAdminCustomers = async (params = {}) => (await api.get('/admin/customers', { params })).data;
+export const getAdminCustomers = async (params = {}) => getAdminCollection('/admin/customers', params);
 export const updateAdminCustomerStatus = async (id, isBlocked) => (await api.patch(`/admin/customers/${id}/status`, { isBlocked })).data;
 export const getAdminReviews = async () => (await api.get('/admin/reviews')).data;
 export const updateAdminReviewStatus = async (id, status) => (await api.patch(`/admin/reviews/${id}/status`, { status })).data;
@@ -168,6 +188,7 @@ export const deleteAdminNewsletter = async (id) => (await api.delete(`/admin/new
 export const getAdminRolePermissions = async () => (await api.get('/admin/role-permissions')).data;
 export const updateAdminRolePermissions = async (payload) => (await api.put('/admin/role-permissions', payload)).data;
 export const getPublicStoreSettings = async () => (await api.get('/storefront/settings')).data;
+export const getStorefrontBanners = async (config = {}) => (await api.get('/storefront/banners', config)).data;
 export const googleLogin = async (credential) => (await api.post('/auth/google', { credential })).data;
 
 export const getMyAdminPermissions = async () => (await api.get('/admin/my-permissions')).data;

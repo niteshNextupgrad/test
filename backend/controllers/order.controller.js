@@ -6,6 +6,7 @@ import Coupon from "../models/coupon.model.js";
 import Payment from "../models/payment.model.js";
 import StoreSetting from "../models/store-setting.model.js";
 import Campaign from "../models/campaign.model.js";
+import { recordCampaignConversion, reverseCampaignConversion } from "../services/campaign-tracking.service.js";
 import { notifyOrderStatus } from "../services/notification.service.js";
 import { sendResponse } from "./auth.controller.js";
 
@@ -26,6 +27,10 @@ const cancelOrderRecord = async (order) => {
   order.isCancelled = true;
   order.cancelledAt = new Date();
   await order.save();
+  if (order.campaignConversionTracked) {
+    try { await reverseCampaignConversion(order); }
+    catch (metricError) { console.error("Campaign cancellation metric reversal failed:", metricError.message); }
+  }
   await restoreStock(order.orderItems);
   // A failed/abandoned checkout returns its reserved items to the customer's active cart.
   if (order.cartId) {
@@ -139,8 +144,20 @@ export const createOrder = async (req, res) => {
     const shippingPrice = taxableAmount >= freeShippingAt ? 0 : shippingFee;
     const totalPrice = Number((taxableAmount + taxPrice + shippingPrice).toFixed(2));
 
+    // Only attach a campaign that was genuinely active when checkout started.
+    let attributedCampaignId = null;
+    if (mongoose.isValidObjectId(campaignId)) {
+      const activeCampaign = await Campaign.exists({
+        _id: campaignId,
+        status: "Active",
+        startDate: { $lte: new Date() },
+        endDate: { $gte: new Date() },
+      });
+      if (activeCampaign) attributedCampaignId = campaignId;
+    }
+
     createdOrder = await Order.create({
-      user: req.user.id, cartId: cart._id, campaignId: mongoose.isValidObjectId(campaignId) ? campaignId : null, orderItems, shippingAddress, paymentMethod,
+      user: req.user.id, cartId: cart._id, campaignId: attributedCampaignId, orderItems, shippingAddress, paymentMethod,
       itemsPrice: Number(itemsPrice.toFixed(2)), discountPrice, couponCode: usedCouponCode,
       taxPrice, shippingPrice, totalPrice,
     });
@@ -151,7 +168,11 @@ export const createOrder = async (req, res) => {
     }
     cart.status = "checkedout";
     await cart.save();
-    if (createdOrder.campaignId) { try { await Campaign.updateOne({ _id: createdOrder.campaignId, status: "Active", startDate: { $lte: new Date() }, endDate: { $gte: new Date() } }, { $inc: { conversions: 1, revenue: createdOrder.totalPrice } }); } catch (metricError) { console.error("Campaign conversion tracking failed:", metricError.message); } }
+    // COD is converted when the order is placed. Online orders are converted only after verified payment.
+    if (createdOrder.paymentMethod === "COD" && createdOrder.campaignId) {
+      try { await recordCampaignConversion(createdOrder); }
+      catch (metricError) { console.error("Campaign conversion tracking failed:", metricError.message); }
+    }
     if (createdOrder.paymentMethod === "COD") await notifyOrderStatus(createdOrder, "PENDING", "");
     return sendResponse(res, 201, true, "Order created successfully", createdOrder);
   } catch (error) {

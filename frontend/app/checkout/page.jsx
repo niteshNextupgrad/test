@@ -188,6 +188,8 @@ function CheckoutContent() {
       if (!orderResponse?.success || !orderResponse.data?._id) throw new Error(orderResponse?.message || 'Could not create your order');
       const order = orderResponse.data;
       createdOrderId = order._id;
+      // Attribution is now stored on this order; don't accidentally attribute later orders.
+      try { window.localStorage.removeItem('mystore_campaign_id'); } catch {}
 
       if (paymentMethod === 'COD') {
         dispatchCartUpdated();

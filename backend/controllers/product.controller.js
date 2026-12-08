@@ -6,32 +6,62 @@ import { sendResponse } from "./auth.controller.js";
 const ADMIN_ROLES = ["admin", "superadmin", "product_manager", "order_manager", "support_staff", "marketing_manager"];
 const escapeRegex = (value = "") => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+
 // Public product listing with server-side search, filters, sorting and pagination.
 export const getProducts = async (req, res) => {
   try {
     const {
-      page = 1, limit = 12, category = "", brand = "", minPrice = "", maxPrice = "",
-      search = "", rating = "", onSale = "", sort = "featured",
+      page = 1,
+      limit = 12,
+      category = "",
+      brand = "",
+      minPrice = "",
+      maxPrice = "",
+      search = "",
+      rating = "",
+      onSale = "",
+      sort = "featured",
     } = req.query;
 
     const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
     const safeLimit = Math.min(48, Math.max(1, Number.parseInt(limit, 10) || 12));
-    const query = { isActive: true, isAvailable: true };
 
+    const query = {
+      isActive: true,
+      isAvailable: true,
+    };
+
+    // CATEGORY FILTER
     if (category) {
       if (mongoose.isValidObjectId(category)) {
         query.category = new mongoose.Types.ObjectId(category);
       } else {
-        const categoryDoc = await Category.findOne({ slug: String(category).toLowerCase(), isActive: true }).select("_id");
+        const categoryDoc = await Category.findOne({
+          slug: String(category).toLowerCase(),
+          isActive: true,
+        }).select("_id");
+
         query.category = categoryDoc?._id || null;
       }
     }
 
-    if (brand.trim()) query.brand = { $regex: escapeRegex(brand.trim()), $options: "i" };
+    // BRAND FILTER
+    if (brand.trim()) {
+      query.brand = {
+        $regex: escapeRegex(brand.trim()),
+        $options: "i",
+      };
+    }
 
+    // SEARCH FILTER
     const searchTerm = String(search).trim();
+
     if (searchTerm) {
-      const expression = { $regex: escapeRegex(searchTerm), $options: "i" };
+      const expression = {
+        $regex: escapeRegex(searchTerm),
+        $options: "i",
+      };
+
       query.$or = [
         { name: expression },
         { brand: expression },
@@ -40,55 +70,217 @@ export const getProducts = async (req, res) => {
       ];
     }
 
+    // PRICE FILTER
     const min = minPrice === "" ? null : Number(minPrice);
     const max = maxPrice === "" ? null : Number(maxPrice);
-    if ((min !== null && Number.isFinite(min)) || (max !== null && Number.isFinite(max))) {
-      const effectivePrice = { $cond: [{ $and: [{ $ne: ["$discountedPrice", null] }, { $lt: ["$discountedPrice", "$price"] }] }, "$discountedPrice", "$price"] };
+
+    if (
+      (min !== null && Number.isFinite(min)) ||
+      (max !== null && Number.isFinite(max))
+    ) {
+      const effectivePrice = {
+        $cond: [
+          {
+            $and: [
+              { $ne: ["$discountedPrice", null] },
+              { $lt: ["$discountedPrice", "$price"] },
+            ],
+          },
+          "$discountedPrice",
+          "$price",
+        ],
+      };
+
       const conditions = [];
-      if (min !== null && Number.isFinite(min)) conditions.push({ $gte: [effectivePrice, min] });
-      if (max !== null && Number.isFinite(max)) conditions.push({ $lte: [effectivePrice, max] });
-      query.$expr = conditions.length === 1 ? conditions[0] : { $and: conditions };
+
+      if (min !== null && Number.isFinite(min)) {
+        conditions.push({ $gte: [effectivePrice, min] });
+      }
+
+      if (max !== null && Number.isFinite(max)) {
+        conditions.push({ $lte: [effectivePrice, max] });
+      }
+
+      query.$expr =
+        conditions.length === 1
+          ? conditions[0]
+          : { $and: conditions };
     }
 
+    // RATING FILTER
     const minRating = Number(rating);
-    if (rating !== "" && Number.isFinite(minRating)) query.ratingsAverage = { $gte: minRating };
-    if (String(onSale) === "true") query.$expr = query.$expr
-      ? { $and: [query.$expr, { $lt: ["$discountedPrice", "$price"] }, { $ne: [{ $ifNull: ["$discountedPrice", null] }, null] }] }
-      : { $and: [{ $lt: ["$discountedPrice", "$price"] }, { $ne: [{ $ifNull: ["$discountedPrice", null] }, null] }] };
 
+    if (rating !== "" && Number.isFinite(minRating)) {
+      query.ratingsAverage = { $gte: minRating };
+    }
+
+    // ON SALE FILTER
+    if (String(onSale) === "true") {
+      const saleCondition = {
+        $and: [
+          { $lt: ["$discountedPrice", "$price"] },
+          {
+            $ne: [
+              { $ifNull: ["$discountedPrice", null] },
+              null,
+            ],
+          },
+        ],
+      };
+
+      query.$expr = query.$expr
+        ? { $and: [query.$expr, saleCondition] }
+        : saleCondition;
+    }
+
+    // SORT OPTIONS
     const sortOptions = {
-      featured: { ratingsAverage: -1, ratingsCount: -1, createdAt: -1 },
-      newest: { createdAt: -1 },
-      rating: { ratingsAverage: -1, ratingsCount: -1, createdAt: -1 },
+      featured: {
+        ratingsAverage: -1,
+        ratingsCount: -1,
+        createdAt: -1,
+      },
+      newest: {
+        createdAt: -1,
+      },
+      rating: {
+        ratingsAverage: -1,
+        ratingsCount: -1,
+        createdAt: -1,
+      },
+      discount_desc: {
+        discountPercentage: -1,
+        createdAt: -1,
+      },
+      discount_asc: {
+        discountPercentage: 1,
+        createdAt: -1,
+      },
     };
-    const sortBy = sortOptions[sort] || sortOptions.featured;
-    const sortStage = sort === "price_asc"
-      ? { effectivePrice: 1, createdAt: -1 }
-      : sort === "price_desc"
-        ? { effectivePrice: -1, createdAt: -1 }
-        : sortBy;
 
+    const sortBy = sortOptions[sort] || sortOptions.featured;
+
+    const sortStage =
+      sort === "price_asc"
+        ? { effectivePrice: 1, createdAt: -1 }
+        : sort === "price_desc"
+          ? { effectivePrice: -1, createdAt: -1 }
+          : sortBy;
+
+    // FETCH FILTERED PRODUCTS AND TOTAL COUNT
     const [products, total] = await Promise.all([
       Product.aggregate([
+        // IMPORTANT: APPLY FILTERS BEFORE SORTING AND PAGINATION
         { $match: query },
-        { $addFields: { effectivePrice: { $cond: [{ $and: [{ $ne: ["$discountedPrice", null] }, { $lt: ["$discountedPrice", "$price"] }] }, "$discountedPrice", "$price"] } } },
+
+        {
+          $addFields: {
+            effectivePrice: {
+              $cond: [
+                {
+                  $and: [
+                    { $ne: ["$discountedPrice", null] },
+                    { $lt: ["$discountedPrice", "$price"] },
+                    { $gt: ["$price", 0] },
+                  ],
+                },
+                "$discountedPrice",
+                "$price",
+              ],
+            },
+
+            discountPercentage: {
+              $cond: [
+                {
+                  $and: [
+                    { $ne: ["$discountedPrice", null] },
+                    { $lt: ["$discountedPrice", "$price"] },
+                    { $gt: ["$price", 0] },
+                  ],
+                },
+                {
+                  $multiply: [
+                    {
+                      $divide: [
+                        {
+                          $subtract: [
+                            "$price",
+                            "$discountedPrice",
+                          ],
+                        },
+                        "$price",
+                      ],
+                    },
+                    100,
+                  ],
+                },
+                0,
+              ],
+            },
+          },
+        },
+
         { $sort: sortStage },
         { $skip: (safePage - 1) * safeLimit },
         { $limit: safeLimit },
-        { $lookup: { from: Category.collection.name, localField: "category", foreignField: "_id", as: "category" } },
-        { $unwind: { path: "$category", preserveNullAndEmptyArrays: true } },
-        { $project: { name: 1, slug: 1, description: 1, brand: 1, category: { _id: "$category._id", name: "$category.name", slug: "$category.slug" }, images: 1, price: 1, discountedPrice: 1, stock: 1, variants: 1, ratingsAverage: 1, ratingsCount: 1, tags: 1, isAvailable: 1, createdAt: 1 } },
+
+        {
+          $lookup: {
+            from: Category.collection.name,
+            localField: "category",
+            foreignField: "_id",
+            as: "category",
+          },
+        },
+
+        {
+          $unwind: {
+            path: "$category",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+
+        {
+          $project: {
+            name: 1,
+            slug: 1,
+            description: 1,
+            brand: 1,
+            category: {
+              _id: "$category._id",
+              name: "$category.name",
+              slug: "$category.slug",
+            },
+            images: 1,
+            price: 1,
+            discountedPrice: 1,
+            stock: 1,
+            variants: 1,
+            ratingsAverage: 1,
+            ratingsCount: 1,
+            tags: 1,
+            isAvailable: 1,
+            createdAt: 1,
+          },
+        },
       ]),
+
       Product.countDocuments(query),
     ]);
 
-    return sendResponse(res, 200, true, "Products fetched successfully", {
-      products,
-      total,
-      currentPage: safePage,
-      totalPages: Math.ceil(total / safeLimit),
-      pageSize: safeLimit,
-    });
+    return sendResponse(
+      res,
+      200,
+      true,
+      "Products fetched successfully",
+      {
+        products,
+        total,
+        currentPage: safePage,
+        totalPages: Math.ceil(total / safeLimit),
+        pageSize: safeLimit,
+      }
+    );
   } catch (error) {
     return sendResponse(res, 500, false, error.message);
   }

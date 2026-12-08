@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { toast } from 'sonner';
+import AdminDataTable from '@/components/admin/AdminDataTable';
 import {
     Plus, Search, Package, Boxes, AlertTriangle, IndianRupee,
     Pencil, Trash2, X, ImagePlus, RefreshCw, UploadCloud,
@@ -149,6 +150,11 @@ export default function AdminProductsPage() {
 
     useEffect(() => {
         loadData();
+    }, []);
+
+    useEffect(() => {
+        const initialSearch = new URLSearchParams(window.location.search).get('search');
+        if (initialSearch) setSearch(initialSearch);
     }, []);
 
     const filteredProducts = useMemo(() => {
@@ -441,140 +447,26 @@ export default function AdminProductsPage() {
             </div>
 
             {/* Product catalogue */}
-            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
-                    <div>
-                        <h2 className="font-semibold text-gray-900">Product catalogue</h2>
-                        <p className="mt-1 text-xs text-gray-500">
-                            {filteredProducts.length} products
-                        </p>
-                    </div>
-                </div>
-
-                {loading ? (
-                    <div className="p-12 text-center text-sm text-gray-500">
-                        Loading products...
-                    </div>
-                ) : filteredProducts.length === 0 ? (
-                    <div className="p-12 text-center">
-                        <Package className="mx-auto text-gray-300" size={34} />
-                        <p className="mt-3 font-medium text-gray-700">No products found</p>
-                        <p className="mt-1 text-sm text-gray-500">
-                            Create your first product or change your search.
-                        </p>
-
-                        <button
-                            onClick={openCreate}
-                            className="mt-4 rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white"
-                        >
-                            Add Product
-                        </button>
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[850px] text-left">
-                            <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                                <tr>
-                                    <th className="px-5 py-4">Product</th>
-                                    <th className="px-5 py-4">Category / Brand</th>
-                                    <th className="px-5 py-4">Price</th>
-                                    <th className="px-5 py-4">Stock</th>
-                                    <th className="px-5 py-4">Status</th>
-                                    <th className="px-5 py-4 text-right">Actions</th>
-                                </tr>
-                            </thead>
-
-                            <tbody className="divide-y divide-gray-100">
-                                {filteredProducts.map((product) => (
-                                    <tr
-                                        key={product._id}
-                                        className="transition hover:bg-gray-50"
-                                    >
-                                        <td className="px-5 py-4">
-                                            <div className="flex items-center gap-3">
-                                                <img
-                                                    src={product.images?.[0] || '/file.svg'}
-                                                    alt={product.name}
-                                                    className="h-12 w-12 rounded-lg border border-gray-100 object-cover"
-                                                />
-
-                                                <div>
-                                                    <p className="font-semibold text-gray-900">
-                                                        {product.name}
-                                                    </p>
-                                                    <p className="mt-1 text-xs text-gray-400">
-                                                        {product.variants?.[0]?.sku || product.slug}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </td>
-
-                                        <td className="px-5 py-4">
-                                            <p className="text-sm text-gray-800">
-                                                {product.category?.name || '—'}
-                                            </p>
-                                            <p className="mt-1 text-xs text-gray-400">
-                                                {product.brand}
-                                            </p>
-                                        </td>
-
-                                        <td className="px-5 py-4 text-sm font-semibold text-gray-900">
-                                            {money(product.discountedPrice || product.price)}
-                                            {product.discountedPrice ? (
-                                                <span className="ml-2 text-xs text-gray-400 line-through">
-                                                    {money(product.price)}
-                                                </span>
-                                            ) : null}
-                                        </td>
-
-                                        <td className="px-5 py-4">
-                                            <span className={`text-sm font-semibold ${
-                                                product.stock === 0
-                                                    ? 'text-red-600'
-                                                    : product.stock <= 10
-                                                        ? 'text-amber-600'
-                                                        : 'text-gray-800'
-                                            }`}>
-                                                {product.stock}
-                                            </span>
-                                        </td>
-
-                                        <td className="px-5 py-4">
-                                            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                                product.isActive
-                                                    ? 'bg-emerald-50 text-emerald-700'
-                                                    : 'bg-gray-100 text-gray-600'
-                                            }`}>
-                                                {product.isActive ? 'Active' : 'Inactive'}
-                                            </span>
-                                        </td>
-
-                                        <td className="px-5 py-4">
-                                            <div className="flex justify-end gap-2">
-                                                <button
-                                                    onClick={() => openEdit(product)}
-                                                    title="Edit product"
-                                                    className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:bg-gray-100"
-                                                >
-                                                    <Pencil size={16} />
-                                                </button>
-
-                                                <button
-                                                    onClick={() => setDeleting(product)}
-                                                    title="Delete product"
-                                                    className="rounded-lg border border-red-100 p-2 text-red-600 transition hover:bg-red-50"
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </div>
+            <AdminDataTable
+                data={filteredProducts}
+                loading={loading}
+                searchable={false}
+                rowKey="_id"
+                emptyMessage="No products match your search and filters."
+                filters={[
+                    { key: 'category', label: 'Category', options: categories.map((item) => ({ value: item.name, label: item.name })), value: (item) => item.category?.name || 'Uncategorized' },
+                    { key: 'status', label: 'Status', options: [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }], value: (item) => item.isActive ? 'Active' : 'Inactive' },
+                    { key: 'stockState', label: 'Stock', options: [{ value: 'In stock', label: 'In stock' }, { value: 'Low stock', label: 'Low stock (1–10)' }, { value: 'Out of stock', label: 'Out of stock' }], value: (item) => Number(item.stock) === 0 ? 'Out of stock' : Number(item.stock) <= 10 ? 'Low stock' : 'In stock' },
+                ]}
+                columns={[
+                    { key: 'name', label: 'Product', value: (item) => item.name, render: (item) => <div className="flex min-w-[220px] items-center gap-3"><img src={item.images?.[0] || '/file.svg'} alt={item.name} className="h-11 w-11 rounded-lg border border-slate-100 object-cover"/><div><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 text-xs text-slate-400">{item.variants?.[0]?.sku || item.slug}</p></div></div> },
+                    { key: 'category', label: 'Category / Brand', value: (item) => `${item.category?.name || ''} ${item.brand || ''}`, render: (item) => <div><p className="text-sm text-slate-800">{item.category?.name || '—'}</p><p className="mt-1 text-xs text-slate-400">{item.brand || '—'}</p></div> },
+                    { key: 'price', label: 'Price', value: (item) => Number(item.discountedPrice || item.price || 0), render: (item) => <div className="whitespace-nowrap"><span className="font-semibold text-slate-900">{money(item.discountedPrice || item.price)}</span>{item.discountedPrice ? <span className="ml-2 text-xs text-slate-400 line-through">{money(item.price)}</span> : null}</div> },
+                    { key: 'stock', label: 'Stock', value: (item) => Number(item.stock || 0), render: (item) => <span className={`font-semibold ${item.stock === 0 ? 'text-rose-600' : item.stock <= 10 ? 'text-amber-600' : 'text-slate-800'}`}>{item.stock}</span> },
+                    { key: 'status', label: 'Status', value: (item) => item.isActive ? 'Active' : 'Inactive', render: (item) => <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{item.isActive ? 'Active' : 'Inactive'}</span> },
+                    { key: 'actions', label: 'Actions', sortable: false, searchable: false, render: (item) => <div className="flex items-center gap-1"><button onClick={() => openEdit(item)} title="Edit product" className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"><Pencil size={15}/></button><button onClick={() => setDeleting(item)} title="Delete product" className="rounded-lg border border-rose-100 p-2 text-rose-600 hover:bg-rose-50"><Trash2 size={15}/></button></div> },
+                ]}
+            />
 
             {/* Add / Edit modal */}
             {modalOpen && (

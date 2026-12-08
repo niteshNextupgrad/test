@@ -27,6 +27,7 @@ import {
     deleteAdminBrand,
     uploadAdminImage,
 } from '@/services/api';
+import AdminDataTable from '@/components/admin/AdminDataTable';
 
 const schema = yup.object({
     name: yup.string()
@@ -401,131 +402,12 @@ export default function AdminBrandsPage() {
             </div>
 
             {/* Brand catalogue */}
-            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-5 py-4">
-                    <h2 className="font-semibold text-gray-900">
-                        Brand catalogue
-                    </h2>
-
-                    <p className="mt-1 text-xs text-gray-500">
-                        {filtered.length} brands
-                    </p>
-                </div>
-
-                {loading ? (
-                    <div className="p-12 text-center text-sm text-gray-500">
-                        Loading brands...
-                    </div>
-                ) : filtered.length === 0 ? (
-                    <div className="p-12 text-center">
-                        <Tags
-                            size={34}
-                            className="mx-auto text-gray-300"
-                        />
-
-                        <p className="mt-3 font-medium text-gray-700">
-                            No brands found
-                        </p>
-
-                        <p className="mt-1 text-sm text-gray-500">
-                            Add a brand or change your search.
-                        </p>
-
-                        <button
-                            onClick={openCreate}
-                            className="mt-4 rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white"
-                        >
-                            Add Brand
-                        </button>
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[650px] text-left">
-                            <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                                <tr>
-                                    <th className="px-5 py-4">Brand</th>
-                                    <th className="px-5 py-4">Slug</th>
-                                    <th className="px-5 py-4">Status</th>
-                                    <th className="px-5 py-4 text-right">Actions</th>
-                                </tr>
-                            </thead>
-
-                            <tbody className="divide-y divide-gray-100">
-                                {filtered.map((item) => (
-                                    <tr
-                                        key={item._id}
-                                        className="transition hover:bg-gray-50"
-                                    >
-                                        <td className="px-5 py-4">
-                                            <div className="flex items-center gap-3">
-                                                {item.logo ? (
-                                                    <img
-                                                        src={item.logo}
-                                                        alt={item.name}
-                                                        className="h-11 w-11 rounded-lg border border-gray-100 bg-white object-contain p-1"
-                                                    />
-                                                ) : (
-                                                    <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-gray-100 text-gray-500">
-                                                        <Tags size={18} />
-                                                    </span>
-                                                )}
-
-                                                <div>
-                                                    <p className="font-semibold text-gray-900">
-                                                        {item.name}
-                                                    </p>
-
-                                                    <p className="mt-1 max-w-sm truncate text-xs text-gray-400">
-                                                        {item.description || 'No description'}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </td>
-
-                                        <td className="px-5 py-4 text-sm text-gray-500">
-                                            {item.slug || '—'}
-                                        </td>
-
-                                        <td className="px-5 py-4">
-                                            <span
-                                                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                                    item.isActive
-                                                        ? 'bg-emerald-50 text-emerald-700'
-                                                        : 'bg-gray-100 text-gray-600'
-                                                }`}
-                                            >
-                                                {item.isActive ? 'Active' : 'Inactive'}
-                                            </span>
-                                        </td>
-
-                                        <td className="px-5 py-4">
-                                            <div className="flex justify-end gap-2">
-                                                <button
-                                                    onClick={() => openEdit(item)}
-                                                    title="Edit brand"
-                                                    className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:bg-gray-100"
-                                                >
-                                                    <Pencil size={16} />
-                                                </button>
-
-                                                <button
-                                                    onClick={() => setDeleting(item)}
-                                                    title="Delete brand"
-                                                    className="rounded-lg border border-red-100 p-2 text-red-600 transition hover:bg-red-50"
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </div>
-
-            {/* Add / Edit modal */}
+            <AdminDataTable data={filtered} loading={loading} searchable={false} rowKey="_id" emptyMessage="No brands match your search and filters." filters={[{ key: 'status', label: 'Status', options: [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }], value: (item) => item.isActive ? 'Active' : 'Inactive' }]} columns={[
+                { key: 'name', label: 'Brand', value: (item) => `${item.name || ''} ${item.description || ''}`, render: (item) => <div className="flex min-w-[200px] items-center gap-3">{item.logo ? <img src={item.logo} alt={item.name} className="h-10 w-10 rounded-lg border border-slate-100 object-contain"/> : <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700"><Tags size={18}/></span>}<div><p className="font-semibold text-slate-900">{item.name}</p><p className="mt-1 max-w-xs truncate text-xs text-slate-400">{item.description || 'No description'}</p></div></div> },
+                { key: 'slug', label: 'Slug' },
+                { key: 'status', label: 'Status', value: (item) => item.isActive ? 'Active' : 'Inactive', render: (item) => <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{item.isActive ? 'Active' : 'Inactive'}</span> },
+                { key: 'actions', label: 'Actions', sortable: false, searchable: false, render: (item) => <div className="flex justify-end gap-2"><button onClick={() => openEdit(item)} className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" title="Edit"><Pencil size={15}/></button><button onClick={() => setDeleting(item)} className="rounded-lg border border-rose-100 p-2 text-rose-600 hover:bg-rose-50" title="Delete"><Trash2 size={15}/></button></div> },
+            ]} />
             {modal && (
                 <div
                     className="fixed inset-0 z-[100] flex items-center justify-center bg-gray-950/60 p-3 backdrop-blur-sm sm:p-6"

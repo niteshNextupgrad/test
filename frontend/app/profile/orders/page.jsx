@@ -11,7 +11,8 @@ import { getMyOrders } from '@/services/api';
 const money = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(value) || 0);
 const statusStyle = {
   PENDING: 'bg-amber-50 text-amber-700', CONFIRMED: 'bg-blue-50 text-blue-700',
-  SHIPPED: 'bg-indigo-50 text-indigo-700', DELIVERED: 'bg-brand-50 text-brand-700',
+  PROCESSING: 'bg-cyan-50 text-cyan-700', PACKED: 'bg-indigo-50 text-indigo-700',
+  SHIPPED: 'bg-indigo-50 text-indigo-700', OUT_FOR_DELIVERY: 'bg-orange-50 text-orange-700', DELIVERED: 'bg-brand-50 text-brand-700',
   CANCELLED: 'bg-red-50 text-red-700',
 };
 
@@ -42,12 +43,12 @@ export default function OrderHistoryPage() {
           return <article key={order._id} className="card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-sand/50 px-5 py-4 sm:px-6">
               <div><p className="text-xs text-ink-mute">Order number</p><p className="font-semibold">#{String(order._id).slice(-8).toUpperCase()}</p></div>
-              <div><p className="text-xs text-ink-mute">Date placed</p><p className="font-semibold">{new Date(order.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p></div>
+              <div><p className="text-xs text-ink-mute">Date placed</p><p className="font-semibold">{new Date(order.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p></div>
               <div><p className="text-xs text-ink-mute">Total</p><p className="font-semibold">{money(order.totalPrice)}</p></div>
-              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyle[status] || 'bg-gray-100 text-gray-600'}`}>{status}</span>
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyle[status] || 'bg-gray-100 text-gray-600'}`}>{String(status).replaceAll('_', ' ')}</span>
             </div>
             <div className="flex flex-col justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
-              <div className="flex min-w-0 items-center gap-4"><div className="flex -space-x-4">{items.slice(0, 4).map((item, index) => <div key={`${item.productId}-${index}`} className="h-16 w-14 overflow-hidden rounded-xl ring-2 ring-white"><ProductImage product={{ image: item.image, name: item.name, tone: 'from-[#e9e4dc] to-[#c8c0b3]' }} iconSize="w-6 h-6"/></div>)}</div>
+              <div className="flex min-w-0 items-center gap-4"><div className="flex -space-x-4">{items.slice(0, 4).map((item, index) => <div key={`${item.productId}-${index}`} className="h-16 w-14 overflow-hidden rounded-xl ring-2 ring-white"><ProductImage product={{ image: item.variant?.images?.[0] || item.image, name: item.name, tone: 'from-[#e9e4dc] to-[#c8c0b3]' }} iconSize="w-6 h-6"/></div>)}</div>
                 <div className="min-w-0"><h3 className="font-semibold">{items[0]?.name || 'Order items'}{items.length > 1 ? ` + ${items.length - 1} more` : ''}</h3><p className="mt-1 text-sm text-ink-mute">{items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)} item(s) · {order.paymentMethod === 'ONLINE' ? (order.isPaid ? 'Paid online' : 'Online payment pending') : 'Cash on delivery'}</p></div>
               </div>
               <Link href={`/profile/orders/${order._id}`} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-600 hover:underline">View details <ChevronRight className="h-4 w-4"/></Link>

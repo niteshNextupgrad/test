@@ -6,6 +6,86 @@ import { sendResponse } from "./auth.controller.js";
 const ADMIN_ROLES = ["admin", "superadmin", "product_manager", "order_manager", "support_staff", "marketing_manager"];
 const escapeRegex = (value = "") => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const baseDiscountIsValid = {
+  $and: [
+    { $gt: [{ $ifNull: ["$discountedPrice", 0] }, 0] },
+    { $lt: ["$discountedPrice", "$price"] },
+  ],
+};
+
+const productEffectivePriceExpression = () => ({
+  $let: {
+    vars: { options: { $ifNull: ["$variants", []] } },
+    in: {
+      $cond: [
+        { $gt: [{ $size: "$$options" }, 0] },
+        {
+          $min: {
+            $map: {
+              input: "$$options",
+              as: "variant",
+              in: {
+                $let: {
+                  vars: { regular: { $cond: [{ $gt: [{ $ifNull: ["$$variant.price", 0] }, 0] }, "$$variant.price", "$price"] } },
+                  in: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $gt: [{ $ifNull: ["$$variant.discountedPrice", 0] }, 0] },
+                          { $lt: ["$$variant.discountedPrice", "$$regular"] },
+                        ],
+                      },
+                      "$$variant.discountedPrice",
+                      {
+                        $cond: [
+                          {
+                            $and: [
+                              {
+                                $or: [
+                                  { $lte: [{ $ifNull: ["$$variant.price", 0] }, 0] },
+                                  { $eq: ["$$variant.price", "$price"] },
+                                ],
+                              },
+                              baseDiscountIsValid,
+                            ],
+                          },
+                          "$discountedPrice",
+                          "$$regular",
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+        { $cond: [baseDiscountIsValid, "$discountedPrice", "$price"] },
+      ],
+    },
+  },
+});
+
+const hasOptionSaleExpression = {
+  $gt: [
+    {
+      $size: {
+        $filter: {
+          input: { $ifNull: ["$variants", []] },
+          as: "variant",
+          cond: {
+            $and: [
+              { $gt: [{ $ifNull: ["$$variant.discountedPrice", 0] }, 0] },
+              { $lt: ["$$variant.discountedPrice", { $ifNull: ["$$variant.price", "$price"] }] },
+            ],
+          },
+        },
+      },
+    },
+    0,
+  ],
+};
+
 
 // Public product listing with server-side search, filters, sorting and pagination.
 export const getProducts = async (req, res) => {
@@ -78,18 +158,7 @@ export const getProducts = async (req, res) => {
       (min !== null && Number.isFinite(min)) ||
       (max !== null && Number.isFinite(max))
     ) {
-      const effectivePrice = {
-        $cond: [
-          {
-            $and: [
-              { $ne: ["$discountedPrice", null] },
-              { $lt: ["$discountedPrice", "$price"] },
-            ],
-          },
-          "$discountedPrice",
-          "$price",
-        ],
-      };
+      const effectivePrice = productEffectivePriceExpression();
 
       const conditions = [];
 
@@ -117,14 +186,37 @@ export const getProducts = async (req, res) => {
     // ON SALE FILTER
     if (String(onSale) === "true") {
       const saleCondition = {
-        $and: [
-          { $lt: ["$discountedPrice", "$price"] },
+        $or: [
           {
-            $ne: [
-              { $ifNull: ["$discountedPrice", null] },
-              null,
+            $and: [
+              baseDiscountIsValid,
+              {
+                $or: [
+                  { $eq: [{ $size: { $ifNull: ["$variants", []] } }, 0] },
+                  {
+                    $gt: [
+                      {
+                        $size: {
+                          $filter: {
+                            input: { $ifNull: ["$variants", []] },
+                            as: "variant",
+                            cond: {
+                              $or: [
+                                { $eq: [{ $ifNull: ["$$variant.price", null] }, null] },
+                                { $eq: ["$$variant.price", "$price"] },
+                              ],
+                            },
+                          },
+                        },
+                      },
+                      0,
+                    ],
+                  },
+                ],
+              },
             ],
           },
+          hasOptionSaleExpression,
         ],
       };
 
@@ -175,19 +267,7 @@ export const getProducts = async (req, res) => {
 
         {
           $addFields: {
-            effectivePrice: {
-              $cond: [
-                {
-                  $and: [
-                    { $ne: ["$discountedPrice", null] },
-                    { $lt: ["$discountedPrice", "$price"] },
-                    { $gt: ["$price", 0] },
-                  ],
-                },
-                "$discountedPrice",
-                "$price",
-              ],
-            },
+            effectivePrice: productEffectivePriceExpression(),
 
             discountPercentage: {
               $cond: [
@@ -304,12 +384,19 @@ export const getProduct = async (req, res) => {
 // Seller/Admin product operations
 export const createProduct = async (req, res) => {
   try {
-    const { name, slug, description, brand, category, images, price, discountedPrice, stock, variants, specifications, tags, isAvailable } = req.body;
+    const { name, slug, description, brand, category, images, price, discountedPrice, stock, variants, specifications, attributes, tags, isAvailable } = req.body;
     const productExists = await Product.findOne({ slug });
     if (productExists) return sendResponse(res, 400, false, "Product slug already exists");
     const categoryExists = await Category.findById(category);
     if (!categoryExists) return sendResponse(res, 400, false, "Invalid category");
-    const product = await Product.create({ name, slug, description, brand, category, images: images || [], price, discountedPrice, stock, variants: variants || [], specifications: specifications || [], seller: req.user.id, isAvailable: isAvailable !== undefined ? isAvailable : true, tags: tags || [] });
+    const normalizedVariants = (variants || []).map((variant) => ({
+      ...variant,
+      price: variant.price === '' || variant.price == null ? Number(price) : Number(variant.price),
+      discountedPrice: variant.discountedPrice === '' || variant.discountedPrice == null ? undefined : Number(variant.discountedPrice),
+      stock: Number(variant.stock || 0),
+    }));
+    const totalStock = normalizedVariants.length ? normalizedVariants.reduce((sum, variant) => sum + Number(variant.stock || 0), 0) : Number(stock || 0);
+    const product = await Product.create({ name, slug, description, brand, category, images: images || [], price, discountedPrice, stock: totalStock, variants: normalizedVariants, attributes: attributes || {}, specifications: specifications || [], seller: req.user.id, isAvailable: isAvailable !== undefined ? isAvailable : true, tags: tags || [] });
     return sendResponse(res, 201, true, "Product created successfully", product);
   } catch (error) { return sendResponse(res, 500, false, error.message); }
 };
@@ -321,6 +408,15 @@ export const updateProduct = async (req, res) => {
     if (product.seller.toString() !== req.user.id && !ADMIN_ROLES.includes(req.user.role)) return sendResponse(res, 403, false, "Not authorized to update this product");
     const { seller, ...updateData } = req.body;
     if (updateData.category && !await Category.findById(updateData.category)) return sendResponse(res, 400, false, "Invalid category");
+    if (Array.isArray(updateData.variants)) {
+      updateData.variants = updateData.variants.map((variant) => ({
+        ...variant,
+        price: variant.price === '' || variant.price == null ? Number(updateData.price ?? product.price) : Number(variant.price),
+        discountedPrice: variant.discountedPrice === '' || variant.discountedPrice == null ? undefined : Number(variant.discountedPrice),
+        stock: Number(variant.stock || 0),
+      }));
+      updateData.stock = updateData.variants.reduce((sum, variant) => sum + Number(variant.stock || 0), 0);
+    }
     const updatedProduct = await Product.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true }).populate("category", "name slug").populate("seller", "name email role");
     return sendResponse(res, 200, true, "Product updated successfully", updatedProduct);
   } catch (error) { return sendResponse(res, 500, false, error.message); }

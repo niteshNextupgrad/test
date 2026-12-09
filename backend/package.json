@@ -8,7 +8,8 @@
     "dev": "node --watch index.js",
     "promote-admin": "node scripts/promote-admin.js",
     "migrate:cart-index": "node scripts/migrate-cart-index.js",
-    "migrate:workflows": "node scripts/migrate-workflows.js"
+    "migrate:workflows": "node scripts/migrate-workflows.js",
+    "seed:demo-catalogue": "node scripts/refresh-demo-catalogue.js"
   },
   "keywords": [],
   "author": "",

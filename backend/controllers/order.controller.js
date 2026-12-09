@@ -11,21 +11,32 @@ import { notifyOrderStatus } from "../services/notification.service.js";
 import { sendResponse } from "./auth.controller.js";
 
 const ADMIN_ROLES = ["admin", "superadmin", "product_manager", "order_manager", "support_staff", "marketing_manager"];
-const ORDER_STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
+const ORDER_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"];
+const STATUS_DATE_FIELDS = { CONFIRMED: "confirmedAt", PROCESSING: "processingAt", PACKED: "packedAt", SHIPPED: "shippedAt", OUT_FOR_DELIVERY: "outForDeliveryAt", DELIVERED: "deliveredAt" };
+const statusRank = (status) => ORDER_STATUSES.indexOf(status);
 const FREE_SHIPPING_AT = 500;
 const SHIPPING_FEE = 99;
 
 const restoreStock = async (orderItems) => {
-  await Promise.all(orderItems.map((item) => Product.updateOne({ _id: item.productId }, { $inc: { stock: item.quantity } })));
+  await Promise.all(orderItems.map((item) => {
+    const inc = { stock: Number(item.quantity || 0) };
+    if (item.variant?.variantId) inc["variants.$[variant].stock"] = Number(item.quantity || 0);
+    return Product.updateOne(
+      { _id: item.productId },
+      { $inc: inc },
+      item.variant?.variantId ? { arrayFilters: [{ "variant._id": item.variant.variantId }] } : {}
+    );
+  }));
 };
 
 const cancelOrderRecord = async (order) => {
   if (order.orderStatus === "CANCELLED") return { error: "Order is already cancelled" };
-  if (["SHIPPED", "DELIVERED"].includes(order.orderStatus)) return { error: "A shipped or delivered order cannot be cancelled" };
+  if (["SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(order.orderStatus)) return { error: "A shipped or out-for-delivery order cannot be cancelled" };
   if (order.isPaid) return { error: "This order is already paid. Process a verified refund before cancelling it." };
   order.orderStatus = "CANCELLED";
   order.isCancelled = true;
   order.cancelledAt = new Date();
+  order.statusTimeline.push({ status: "CANCELLED", note: "Order cancelled", changedAt: order.cancelledAt });
   await order.save();
   if (order.campaignConversionTracked) {
     try { await reverseCampaignConversion(order); }
@@ -58,6 +69,10 @@ const cancelOrderRecord = async (order) => {
   await Payment.updateMany({ orderId: order._id, status: "PENDING" }, { $set: { status: "FAILED" } });
   return { order };
 };
+
+const findVariantById = (variants, variantId) => Array.isArray(variants)
+  ? variants.find((variant) => String(variant?._id || "") === String(variantId || "")) || null
+  : null;
 
 export const getOrders = async (req, res) => {
   try {
@@ -101,12 +116,30 @@ export const createOrder = async (req, res) => {
       if (!product || !product.isActive || !product.isAvailable) throw new Error("One of the products in your cart is unavailable");
       if (!Number.isInteger(quantity) || quantity < 1) throw new Error(`Invalid quantity for ${product.name}`);
       const variant = cartItem.variant || {};
-      const requestedVariantKeys = ["size", "color", "material"].filter((key) => variant[key]);
-      if (requestedVariantKeys.length && (!product.variants?.length || !product.variants.some((option) => requestedVariantKeys.every((key) => String(option[key] || "") === String(variant[key]))))) {
-        throw new Error(`Selected variant for ${product.name} is no longer available`);
+      let selectedVariant = variant.variantId ? findVariantById(product.variants, variant.variantId) : null;
+      if (!selectedVariant && product.variants?.length) {
+        const keys = ["size", "color", "material", "unit", "value", "label"].filter((key) => variant[key]);
+        if (keys.length) selectedVariant = product.variants.find((option) => keys.every((key) => String(option[key] || "") === String(variant[key])));
+        if (!selectedVariant && product.variants.length === 1) selectedVariant = product.variants[0];
+        // Legacy carts created before variants were introduced may have no option snapshot.
+        // Keep those cart lines purchasable at the product-level price/stock; new add-to-cart
+        // requests still require an explicit option when a product has multiple variants.
+        if (!selectedVariant && keys.length) throw new Error(`Selected option for ${product.name} is no longer available`);
       }
-      const unitPrice = product.discountedPrice != null && product.discountedPrice < product.price ? product.discountedPrice : product.price;
-      orderItems.push({ productId: product._id, name: product.name, price: unitPrice, quantity, variant, image: product.images?.[0] || "" });
+      if (selectedVariant && Number(selectedVariant.stock || 0) < quantity) throw new Error(`Only ${selectedVariant.stock || 0} of the selected option for ${product.name} remain`);
+      const regularPrice = Number(selectedVariant?.price ?? product.price);
+      const variantDiscount = Number(selectedVariant?.discountedPrice);
+      const productDiscountApplies = !selectedVariant || selectedVariant.price == null || regularPrice === Number(product.price);
+      const salePrice = Number.isFinite(variantDiscount) && variantDiscount > 0 && variantDiscount < regularPrice
+        ? variantDiscount
+        : productDiscountApplies && Number(product.discountedPrice) > 0 && Number(product.discountedPrice) < regularPrice ? Number(product.discountedPrice) : regularPrice;
+      const unitPrice = salePrice;
+      const variantSnapshot = selectedVariant ? {
+        variantId: selectedVariant._id, groupKey: selectedVariant.groupKey, label: selectedVariant.label, color: selectedVariant.color, colorCode: selectedVariant.colorCode,
+        size: selectedVariant.size, material: selectedVariant.material, unit: selectedVariant.unit, value: selectedVariant.value,
+        sku: selectedVariant.sku, variantPrice: unitPrice, images: selectedVariant.images || []
+      } : variant;
+      orderItems.push({ productId: product._id, name: product.name, price: unitPrice, quantity, variant: variantSnapshot, image: selectedVariant?.images?.[0] || product.images?.[0] || "" });
       itemsPrice += unitPrice * quantity;
     }
 
@@ -126,13 +159,17 @@ export const createOrder = async (req, res) => {
 
     // Reserve stock only after validating the cart and coupon.
     for (const item of orderItems) {
+      const selectedVariantId = item.variant?.variantId;
       const updated = await Product.findOneAndUpdate(
-        { _id: item.productId, isActive: true, isAvailable: true, stock: { $gte: item.quantity } },
-        { $inc: { stock: -item.quantity } },
+        {
+          _id: item.productId, isActive: true, isAvailable: true, stock: { $gte: item.quantity },
+          ...(selectedVariantId ? { variants: { $elemMatch: { _id: selectedVariantId, stock: { $gte: item.quantity } } } } : {})
+        },
+        { $inc: { stock: -item.quantity, ...(selectedVariantId ? { "variants.$.stock": -item.quantity } : {}) } },
         { new: true }
       );
       if (!updated) throw new Error(`Insufficient stock for ${item.name}`);
-      stockUpdates.push({ productId: item.productId, quantity: item.quantity });
+      stockUpdates.push({ productId: item.productId, quantity: item.quantity, variant: item.variant });
     }
 
     const settings = await StoreSetting.find({ key: { $in: ["freeShippingThreshold", "shippingFee"] } }).lean();
@@ -158,6 +195,7 @@ export const createOrder = async (req, res) => {
 
     createdOrder = await Order.create({
       user: req.user.id, cartId: cart._id, campaignId: attributedCampaignId, orderItems, shippingAddress, paymentMethod,
+      statusTimeline: [{ status: "PENDING", note: "Order placed", changedBy: req.user.id, changedAt: new Date() }],
       itemsPrice: Number(itemsPrice.toFixed(2)), discountPrice, couponCode: usedCouponCode,
       taxPrice, shippingPrice, totalPrice,
     });
@@ -210,10 +248,14 @@ export const updateOrderStatus = async (req, res) => {
       return sendResponse(res, 200, true, "Order cancelled successfully", result.order);
     }
     if (order.orderStatus === "CANCELLED") return sendResponse(res, 400, false, "A cancelled order cannot be reopened");
+    if (statusRank(orderStatus) < statusRank(order.orderStatus)) return sendResponse(res, 400, false, "Order status cannot move backwards");
+    const now = new Date();
     order.orderStatus = orderStatus;
+    const dateField = STATUS_DATE_FIELDS[orderStatus];
+    if (dateField && !order[dateField]) order[dateField] = now;
     order.isDelivered = orderStatus === "DELIVERED";
-    order.deliveredAt = order.isDelivered ? new Date() : null;
-    if (order.isDelivered && order.paymentMethod === "COD" && !order.isPaid) { order.isPaid = true; order.paidAt = new Date(); order.paymentResult = { id: `COD-${order._id}`, status: "COD_COLLECTED", update_time: new Date().toISOString() }; }
+    if (order.isDelivered && order.paymentMethod === "COD" && !order.isPaid) { order.isPaid = true; order.paidAt = now; order.paymentResult = { id: `COD-${order._id}`, status: "COD_COLLECTED", update_time: now.toISOString() }; }
+    order.statusTimeline.push({ status: orderStatus, note: String(req.body.note || "").slice(0, 500), changedBy: req.user.id, changedAt: now });
     await order.save();
     await notifyOrderStatus(order, orderStatus, previousStatus, req.user.role === "customer" ? "customer" : "store");
     return sendResponse(res, 200, true, "Order status updated successfully", order);

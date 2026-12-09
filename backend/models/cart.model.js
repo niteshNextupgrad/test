@@ -12,7 +12,22 @@ const cartItemSchema = new mongoose.Schema({
     min: 1,
     default: 1
   },
-  variant: { color: String, size: String, material: String }
+  variant: {
+    variantId: mongoose.Schema.Types.ObjectId,
+    groupKey: String,
+    label: String,
+    color: String,
+    colorCode: String,
+    size: String,
+    material: String,
+    unit: String,
+    value: String,
+    sku: String,
+    price: Number,
+    discountedPrice: Number,
+    stock: Number,
+    images: [String]
+  }
 });
 
 const cartSchema = new mongoose.Schema({

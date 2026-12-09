@@ -4,7 +4,7 @@ import Product from "../../models/product.model.js";
 import User from "../../models/user.model.js";
 import { notifyOrderStatus } from "../../services/notification.service.js";
 
-const STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
+const STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"];
 
 export const getOrders = async (req, res) => {
   try {
@@ -50,7 +50,7 @@ export const updateOrderStatus = async (req, res) => {
     const previousStatus = order.orderStatus;
     if (orderStatus === "CANCELLED") {
       if (order.orderStatus === "CANCELLED") return res.status(400).json({ success: false, message: "Order is already cancelled" });
-      if (["SHIPPED", "DELIVERED"].includes(order.orderStatus)) return res.status(400).json({ success: false, message: "A shipped or delivered order cannot be cancelled" });
+      if (["SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(order.orderStatus)) return res.status(400).json({ success: false, message: "A shipped or out-for-delivery order cannot be cancelled" });
       if (order.isPaid) return res.status(400).json({ success: false, message: "This order is paid. Process a verified refund before cancelling it." });
       order.orderStatus = "CANCELLED"; order.isCancelled = true; order.cancelledAt = new Date();
       await order.save();

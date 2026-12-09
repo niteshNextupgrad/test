@@ -16,7 +16,7 @@ import Category from "../../models/category.model.js";
 import { getCampaigns, createCampaign, updateCampaign, deleteCampaign, getBanners, createBanner, updateBanner, deleteBanner } from "../../controllers/admin/marketing.controller.js";
 
 import upload from "../../middleware/upload.middleware.js";
-import { uploadImage } from "../../controllers/upload.controller.js";
+import { uploadImage, uploadImages } from "../../controllers/upload.controller.js";
 const router = express.Router();
 router.use(protect, admin, authorizeAdminPermission);
 
@@ -45,11 +45,8 @@ router.delete("/users/:id", superadmin, deleteUser);
 
 router.get("/products/stats", getProductStats);
 
-router.post(
-  "/products/upload",
-  upload.single("image"),
-  uploadImage
-);
+router.post("/products/upload", upload.array("images", 10), uploadImages);
+router.post("/products/upload-single", upload.single("image"), uploadImage);
 router.route("/products").get(getProducts).post(createProduct);
 router.patch("/products/:id/stock", updateProductStock);
 router.route("/products/:id").put(updateProduct).delete(deleteProduct);

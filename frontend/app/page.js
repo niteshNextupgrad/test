@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import ProductCard from '@/components/ui/ProductCard';
+import { getProductDisplayPricing, getProductDisplayStock } from '@/lib/product-pricing';
 import TrackedBanner from '@/components/ui/TrackedBanner';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -66,33 +67,24 @@ async function storefrontGet(path) {
 }
 
 function toCardProduct(product) {
-  const hasDiscount =
-    product.discountedPrice != null &&
-    Number(product.discountedPrice) < Number(product.price);
-
+  const pricing = getProductDisplayPricing(product);
   return {
     id: product._id,
     _id: product._id,
     name: product.name,
     category: product.category?.name || 'Uncategorized',
-    price: Number(
-      hasDiscount ? product.discountedPrice : product.price
-    ) || 0,
-    oldPrice: hasDiscount ? Number(product.price) : null,
+    price: pricing.price,
+    oldPrice: pricing.oldPrice,
+    pricePrefix: pricing.pricePrefix,
     rating: Number(product.ratingsAverage) || 0,
     reviews: Number(product.ratingsCount) || 0,
-    badge: hasDiscount ? 'Sale' : null,
+    badge: pricing.oldPrice ? 'Sale' : null,
     image: product.images?.[0] || '',
     tone: 'from-[#e9e4dc] to-[#c8c0b3]',
     icon: 'bag',
-    stock: Number(product.stock) || 0,
-    sizes: [
-      ...new Set(
-        (product.variants || [])
-          .map((item) => item.size)
-          .filter(Boolean)
-      ),
-    ],
+    stock: getProductDisplayStock(product),
+    sizes: [...new Set((product.variants || []).map((item) => item.size).filter(Boolean))],
+    hasVariants: Array.isArray(product.variants) && product.variants.length > 0,
     isAvailable: product.isAvailable !== false,
   };
 }

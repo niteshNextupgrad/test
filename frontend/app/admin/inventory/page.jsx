@@ -17,6 +17,7 @@ import {
   Boxes,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import Link from 'next/link';
 import { getAdminProducts, updateAdminProductStock } from '@/services/api';
 
 
@@ -48,7 +49,7 @@ export default function InventoryPage() {
       setInventory((response.data || []).map((product) => ({
         id: product._id, _id: product._id, name: product.name, sku: product.variants?.[0]?.sku || product.slug,
         category: product.category?.name || 'Uncategorised', stock: Number(product.stock) || 0,
-        price: Number(product.discountedPrice || product.price) || 0, threshold: 10,
+        price: Number(product.discountedPrice || product.price) || 0, threshold: 10, hasVariants: Boolean(product.variants?.length),
       })));
     } catch (error) { toast.error(error?.response?.data?.message || error.message || 'Unable to load inventory'); }
     finally { setLoading(false); }
@@ -338,13 +339,7 @@ export default function InventoryPage() {
                   </td>
 
                   <td className="px-6 py-4 text-right">
-                    <button
-                      onClick={() => openStockModal(item)}
-                      className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-                    >
-                      <Pencil size={15} />
-                      Update Stock
-                    </button>
+                    {item.hasVariants ? <Link href="/admin/products" className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 px-3 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-50"><Pencil size={15} />Edit options</Link> : <button onClick={() => openStockModal(item)} className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"><Pencil size={15} />Update Stock</button>}
                   </td>
                 </tr>
               ))}
@@ -412,13 +407,7 @@ export default function InventoryPage() {
                 </div>
               </div>
 
-              <button
-                onClick={() => openStockModal(item)}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-              >
-                <Pencil size={15} />
-                Update Stock
-              </button>
+              {item.hasVariants ? <Link href="/admin/products" className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-200 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"><Pencil size={15} />Edit option stock</Link> : <button onClick={() => openStockModal(item)} className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"><Pencil size={15} />Update Stock</button>}
             </div>
           ))}
 

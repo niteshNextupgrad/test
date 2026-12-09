@@ -12,12 +12,13 @@ function CustomerProfileGuard({ children }) {
 
   useEffect(() => {
     if (!isHydrated) return;
-    if (ADMIN_ROLES.includes(normalizeRole(user?.role))) {
-      router.replace('/admin');
-    }
+    const role = normalizeRole(user?.role);
+    if (ADMIN_ROLES.includes(role)) router.replace('/admin');
+    else if (role === 'seller') router.replace('/seller');
   }, [isHydrated, user?.role, router]);
 
-  if (!isHydrated || ADMIN_ROLES.includes(normalizeRole(user?.role))) return null;
+  const role = normalizeRole(user?.role);
+  if (!isHydrated || ADMIN_ROLES.includes(role) || role === 'seller') return null;
   return children;
 }
 

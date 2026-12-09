@@ -90,7 +90,14 @@ function CheckoutContent() {
       const rows = (cartResponse.data?.items || []).map((item) => {
         const product = item.productId;
         if (!product || typeof product !== 'object') return null;
-        const discounted = product.discountedPrice != null && Number(product.discountedPrice) < Number(product.price);
+        const variantPrice = Number(item.variant?.price);
+        const regularPrice = Number.isFinite(variantPrice) && variantPrice > 0 ? variantPrice : Number(product.price);
+        const variantDiscount = Number(item.variant?.discountedPrice);
+        const baseDiscountApplies = item.variant?.price == null || regularPrice === Number(product.price);
+        const salePrice = Number.isFinite(variantDiscount) && variantDiscount > 0 && variantDiscount < regularPrice
+          ? variantDiscount
+          : baseDiscountApplies && Number(product.discountedPrice) > 0 && Number(product.discountedPrice) < regularPrice ? Number(product.discountedPrice) : regularPrice;
+        const discounted = salePrice < regularPrice;
         return {
           id: item._id || `${product._id}-${item.variant?.size || ''}-${item.variant?.color || ''}`,
           quantity: Number(item.quantity) || 1,
@@ -99,11 +106,11 @@ function CheckoutContent() {
             id: product._id,
             name: product.name,
             category: product.brand || 'Product',
-            price: Number(discounted ? product.discountedPrice : product.price) || 0,
-            oldPrice: discounted ? Number(product.price) : null,
-            image: product.images?.[0] || '',
-            images: product.images || [],
-            stock: Number(product.stock) || 0,
+            price: Number(salePrice) || 0,
+            oldPrice: discounted ? regularPrice : null,
+            image: item.variant?.images?.[0] || product.images?.[0] || '',
+            images: item.variant?.images?.length ? item.variant.images : (product.images || []),
+            stock: Number(item.variant?.stock ?? product.stock) || 0,
             tone: 'from-[#e9e4dc] to-[#c8c0b3]',
             icon: 'bag',
           },
@@ -289,7 +296,7 @@ function CheckoutContent() {
 
       <aside className="w-full flex-shrink-0 lg:w-[26rem]"><div className="card sticky top-28 p-6">
         <h2 className="text-xl font-semibold">Order summary</h2>
-        <ul className="mt-5 max-h-72 space-y-4 overflow-y-auto border-b border-line pb-5">{cartItems.map((item) => <li key={item.id} className="flex items-center gap-3"><div className="relative h-16 w-14 flex-shrink-0 overflow-hidden rounded-lg"><ProductImage product={item.product} iconSize="w-6 h-6"/><span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-[10px] font-bold text-white">{item.quantity}</span></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{item.product.name}</p>{item.variant?.size && <p className="text-xs text-ink-mute">Size: {item.variant.size}</p>}</div><span className="text-sm font-semibold">{money(item.product.price * item.quantity)}</span></li>)}</ul>
+        <ul className="mt-5 max-h-72 space-y-4 overflow-y-auto border-b border-line pb-5">{cartItems.map((item) => <li key={item.id} className="flex items-center gap-3"><div className="relative h-16 w-14 flex-shrink-0 overflow-hidden rounded-lg"><ProductImage product={item.product} iconSize="w-6 h-6"/><span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-[10px] font-bold text-white">{item.quantity}</span></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{item.product.name}</p>{item.variant?.size && <p className="text-xs text-ink-mute">Size: {item.variant.size}</p>}{item.variant?.color && <p className="text-xs text-ink-mute">Color: {item.variant.color}</p>}{item.variant?.material && <p className="text-xs text-ink-mute">Material: {item.variant.material}</p>}</div><span className="text-sm font-semibold">{money(item.product.price * item.quantity)}</span></li>)}</ul>
         <div className="mt-5 flex gap-2"><div className="relative flex-1"><Tag className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute"/><input value={couponInput} onChange={(event) => setCouponInput(event.target.value)} disabled={Boolean(coupon)} placeholder="Coupon code" className="field !py-2.5 !pl-10 uppercase"/></div>{coupon ? <button type="button" onClick={removeCoupon} className="rounded-lg border border-line px-3 text-sm font-semibold">Remove</button> : <button type="button" disabled={couponBusy} onClick={applyCoupon} className="rounded-lg bg-ink px-4 text-sm font-semibold text-white disabled:opacity-50">{couponBusy ? 'Checking...' : 'Apply'}</button>}</div>
         {coupon && <p className="mt-2 text-xs text-green-700"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5"/>{coupon.name} applied</p>}
         <dl className="mt-6 space-y-3 text-sm"><div className="flex justify-between"><dt className="text-ink-soft">Subtotal</dt><dd>{money(subtotal)}</dd></div>{coupon && <div className="flex justify-between"><dt className="text-green-700">Discount</dt><dd className="font-semibold text-green-700">−{money(discount)}</dd></div>}<div className="flex justify-between"><dt className="text-ink-soft">Shipping</dt><dd>{shipping === 0 ? <span className="text-brand-600">Free</span> : money(shipping)}</dd></div></dl>

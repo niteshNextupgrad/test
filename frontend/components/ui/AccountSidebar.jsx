@@ -55,7 +55,7 @@ export default function AccountSidebar({ active }) {
   };
 
   return (
-    <aside className="w-full flex-shrink-0 md:w-72 md:self-start md:sticky md:top-28">
+    <aside className="w-full flex-shrink-0 md:w-72 md:self-start md:sticky md:top-40">
       <div className="card p-5 shadow-sm md:rounded-3xl">
         <div className="flex items-center gap-3 border-b border-line pb-5">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 font-display text-lg font-semibold text-white">

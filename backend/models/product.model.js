@@ -47,12 +47,30 @@ const productSchema = new mongoose.Schema(
       min: 0,
       default: 0
     },
-    variants: [{
-      color: String,
-      size: String,
-      material: String,
-      sku: String
+    variantGroups: [{
+      key: { type: String, required: true, trim: true },
+      name: { type: String, trim: true, default: "Color" },
+      value: { type: String, required: true, trim: true },
+      colorCode: { type: String, trim: true, default: "" },
+      images: [{ type: String, trim: true }],
     }],
+    variants: [{
+      groupKey: { type: String, trim: true, default: "" },
+      label: { type: String, trim: true, default: "" },
+      color: { type: String, trim: true, default: "" },
+      colorCode: { type: String, trim: true, default: "" },
+      size: { type: String, trim: true, default: "" },
+      material: { type: String, trim: true, default: "" },
+      unit: { type: String, trim: true, default: "" },
+      value: { type: String, trim: true, default: "" },
+      sku: { type: String, trim: true, default: "" },
+      price: { type: Number, min: 0 },
+      discountedPrice: { type: Number, min: 0 },
+      stock: { type: Number, min: 0, default: 0 },
+      images: [{ type: String, trim: true }]
+    }],
+    // Category-dependent details (e.g. RAM/storage, fabric/fit, dimensions/material).
+    attributes: { type: mongoose.Schema.Types.Mixed, default: {} },
     specifications: [{
       key: {
         type: String,

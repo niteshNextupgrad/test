@@ -1,3 +1,5 @@
+'use client';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -23,10 +25,11 @@ import {
 } from '@/lib/admin-config';
 
 import useCartStore from '@/store/cart-store';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 
 export default function Header() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const { isLoggedIn, isHydrated, user, setUser } = useAuth();
 
@@ -35,7 +38,6 @@ export default function Header() {
 
   const [categories, setCategories] = useState([]);
 
-  // More dropdown reference
   const moreMenuRef = useRef(null);
 
   const authPages = [
@@ -44,10 +46,45 @@ export default function Header() {
     '/forgot-password',
     '/reset-password',
   ];
+
   const isAuthPage = authPages.includes(pathname);
 
-  // console.log(isAuthPage)
-  // Close More dropdown when clicking outside or pressing Escape
+  // Current shop filters
+  const selectedCategory = searchParams.get('category');
+  const selectedSale = searchParams.get('onSale');
+  const selectedSort = searchParams.get('sort');
+
+  // Determine active navigation item
+  const isNavItemActive = (item) => {
+    if (pathname !== '/shop') return false;
+
+    if (item.type === 'all') {
+      return (
+        !selectedCategory &&
+        selectedSale !== 'true' &&
+        selectedSort !== 'newest'
+      );
+    }
+
+    if (item.type === 'new') {
+      return selectedSort === 'newest';
+    }
+
+    if (item.type === 'sale') {
+      return selectedSale === 'true';
+    }
+
+    if (item.type === 'category') {
+      return (
+        selectedCategory === item.categorySlug ||
+        selectedCategory === item.key
+      );
+    }
+
+    return false;
+  };
+
+  // Close More dropdown on outside click or Escape
   useEffect(() => {
     const handleOutsideClick = (event) => {
       if (
@@ -94,7 +131,7 @@ export default function Header() {
           );
         }
       })
-      .catch(() => { });
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -123,7 +160,7 @@ export default function Header() {
             setUser(latestUser);
           }
         })
-        .catch(() => { });
+        .catch(() => {});
 
     const refreshCart = () =>
       getCart()
@@ -160,11 +197,13 @@ export default function Header() {
   }, [isHydrated, isLoggedIn, setUser, setCartCount]);
 
   // Account route based on role
-  const accountHref = ADMIN_ROLES.includes(
-    normalizeRole(user?.role)
-  )
+  const currentRole = normalizeRole(user?.role);
+
+  const accountHref = ADMIN_ROLES.includes(currentRole)
     ? '/admin'
-    : '/profile';
+    : currentRole === 'seller'
+      ? '/seller'
+      : '/profile';
 
   // Navigation categories
   const nav = useMemo(() => {
@@ -176,10 +215,12 @@ export default function Header() {
         {
           href: '/shop',
           label: 'All products',
+          type: 'all',
         },
         {
           href: '/shop?sort=newest',
           label: 'New arrivals',
+          type: 'new',
         },
         ...visibleCategories.map((category) => ({
           href: `/shop?category=${encodeURIComponent(
@@ -187,12 +228,9 @@ export default function Header() {
           )}`,
           label: category.name,
           key: category._id,
+          categorySlug: category.slug,
+          type: 'category',
         })),
-        {
-          href: '/shop?onSale=true',
-          label: 'Sale',
-          accent: true,
-        },
       ],
 
       more: remainingCategories.map((category) => ({
@@ -201,38 +239,42 @@ export default function Header() {
         )}`,
         label: category.name,
         key: category._id,
+        categorySlug: category.slug,
+        type: 'category',
       })),
     };
   }, [categories]);
 
   return (
-    <header className="sticky top-0 z-50">
+    // Added w-full max-w-full overflow-x-clip to prevent horizontal scrolling
+    <header className="sticky top-0 z-50 w-full max-w-full overflow-x-clip">
       <div className="border-b border-line bg-white/95 backdrop-blur">
-
+        
         {/* Main Header */}
-        <div className="container-x flex h-16 items-center gap-4 md:h-20 md:gap-8">
+        <div className="container-x flex h-16 w-full items-center justify-between gap-2 sm:gap-4 md:h-20 md:gap-8">
+          
+          <div className="flex items-center gap-2 sm:gap-4">
+            <MobileMenu
+              categories={categories}
+              isLoggedIn={isLoggedIn}
+              accountHref={accountHref}
+            />
 
-          <MobileMenu
-            categories={categories}
-            isLoggedIn={isLoggedIn}
-            accountHref={accountHref}
-          />
+            {/* Logo - slightly smaller on mobile to save space */}
+            <Link
+              href="/"
+              className="shrink-0 font-display text-xl font-semibold tracking-tight sm:text-2xl md:text-3xl"
+            >
+              MyStore<span className="text-accent">.</span>
+            </Link>
+          </div>
 
-          {/* Logo */}
-          <Link
-            href="/"
-            className="shrink-0 font-display text-2xl font-semibold tracking-tight md:text-3xl"
-          >
-            MyStore<span className="text-accent">.</span>
-          </Link>
-
-          {/* Search */}
+          {/* Search - Desktop Only */}
           <form
             action="/shop"
             className="relative mx-auto hidden max-w-xl flex-1 md:block"
           >
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-mute" />
-
             <input
               type="search"
               name="q"
@@ -242,13 +284,13 @@ export default function Header() {
           </form>
 
           {/* Header Actions */}
-          <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
-
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+            
             {isLoggedIn && (
               <Link
                 href="/profile/notifications"
                 aria-label="Notifications"
-                className="rounded-full p-2.5 transition hover:bg-sand"
+                className="hidden rounded-full p-2 transition hover:bg-sand sm:block sm:p-2.5"
               >
                 <Bell className="h-5 w-5" />
               </Link>
@@ -257,7 +299,7 @@ export default function Header() {
             <Link
               href="/shop"
               aria-label="Search"
-              className="rounded-full p-2.5 transition hover:bg-sand md:hidden"
+              className="rounded-full p-2 transition hover:bg-sand md:hidden sm:p-2.5"
             >
               <Search className="h-5 w-5" />
             </Link>
@@ -276,9 +318,7 @@ export default function Header() {
                 className="hidden items-center gap-2 rounded-full p-2.5 text-sm font-medium transition hover:bg-sand sm:flex lg:px-4"
               >
                 <User className="h-5 w-5" />
-                <span className="hidden lg:inline">
-                  Account
-                </span>
+                <span className="hidden lg:inline">Account</span>
               </Link>
             ) : (
               <Link
@@ -286,16 +326,14 @@ export default function Header() {
                 className="hidden items-center gap-2 rounded-full p-2.5 text-sm font-medium transition hover:bg-sand sm:flex lg:px-4"
               >
                 <User className="h-5 w-5" />
-                <span className="hidden lg:inline">
-                  Sign in
-                </span>
+                <span className="hidden lg:inline">Sign in</span>
               </Link>
             )}
 
             <Link
               href={isLoggedIn ? accountHref : '/login'}
               aria-label="Account"
-              className="rounded-full p-2.5 transition hover:bg-sand sm:hidden"
+              className="rounded-full p-2 transition hover:bg-sand sm:hidden"
             >
               <User className="h-5 w-5" />
             </Link>
@@ -304,7 +342,7 @@ export default function Header() {
             <Link
               href="/cart"
               aria-label={`Cart, ${cartCount} items`}
-              className="relative ml-1 flex items-center gap-2 rounded-full bg-brand-600 p-2.5 text-white transition hover:bg-brand-700 md:px-5 md:py-2.5"
+              className="relative ml-0.5 flex items-center gap-2 rounded-full bg-brand-600 p-2 text-white transition hover:bg-brand-700 sm:ml-1 sm:p-2.5 md:px-5 md:py-2.5"
             >
               <ShoppingBag className="h-5 w-5" />
 
@@ -312,7 +350,8 @@ export default function Header() {
                 Cart
               </span>
 
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold md:static md:h-5">
+              {/* Fixed badge position so it doesn't push the layout width */}
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold md:static md:h-5 md:min-w-5 md:text-[11px]">
                 {cartCount}
               </span>
             </Link>
@@ -321,56 +360,68 @@ export default function Header() {
 
         {/* Desktop Navigation */}
         <nav className="hidden border-t border-line md:block">
-          {
-            !isAuthPage && (
-              <div className="container-x flex h-12 items-center justify-center gap-5 px-4 text-sm font-medium lg:gap-8">
+          {!isAuthPage && (
+            <div className="container-x flex h-12 items-center justify-center gap-5 px-4 text-sm font-medium lg:gap-8">
+              {nav.visible.map((item) => {
+                const active = isNavItemActive(item);
 
-                {nav.visible.map((item) => (
+                return (
                   <Link
                     key={item.key || item.label}
                     href={item.href}
                     title={item.label}
-                    className={`relative whitespace-nowrap py-3 transition after:absolute after:inset-x-0 after:bottom-2 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition hover:after:scale-x-100 ${item.accent
-                      ? 'shrink-0 text-accent'
-                      : 'max-w-36 truncate text-ink-soft hover:text-ink'
-                      }`}
+                    aria-current={active ? 'page' : undefined}
+                    className={`relative whitespace-nowrap py-3 transition after:absolute after:inset-x-0 after:bottom-2 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition hover:after:scale-x-100 ${
+                      active
+                        ? 'font-semibold text-accent after:scale-x-100'
+                        : 'font-medium text-ink-soft hover:text-ink'
+                    }`}
                   >
                     {item.label}
                   </Link>
-                ))}
+                );
+              })}
 
-                {/* More Categories Dropdown */}
-                {nav.more.length > 0 && (
-                  <details
-                    ref={moreMenuRef}
-                    className="group relative shrink-0"
-                  >
-                    <summary className="flex cursor-pointer list-none items-center gap-1 whitespace-nowrap py-3 text-ink-soft transition hover:text-ink [&::-webkit-details-marker]:hidden">
-                      More
+              {nav.more.length > 0 && (
+                <details
+                  ref={moreMenuRef}
+                  className="group relative shrink-0"
+                >
+                  <summary className="flex cursor-pointer list-none items-center gap-1 whitespace-nowrap py-3 text-ink-soft transition hover:text-ink [&::-webkit-details-marker]:hidden">
+                    More
+                    <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+                  </summary>
 
-                      <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
-                    </summary>
+                  <div className="absolute right-0 top-full z-50 mt-1 max-h-80 w-64 overflow-y-auto rounded-xl border border-line bg-white p-2 shadow-xl">
+                    {nav.more.map((category) => {
+                      const active = isNavItemActive(category);
 
-                    <div className="absolute right-0 top-full z-50 mt-1 max-h-80 w-64 overflow-y-auto rounded-xl border border-line bg-white p-2 shadow-xl">
-
-                      {nav.more.map((category) => (
+                      return (
                         <Link
                           key={category.key}
                           href={category.href}
                           title={category.label}
-                          className="block truncate rounded-lg px-4 py-3 text-sm text-ink-soft transition hover:bg-sand hover:text-ink"
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => {
+                            if (moreMenuRef.current) {
+                              moreMenuRef.current.open = false;
+                            }
+                          }}
+                          className={`block truncate rounded-lg px-4 py-3 text-sm transition ${
+                            active
+                              ? 'bg-sand font-semibold text-accent'
+                              : 'text-ink-soft hover:bg-sand hover:text-ink'
+                          }`}
                         >
                           {category.label}
                         </Link>
-                      ))}
-
-                    </div>
-                  </details>
-                )}
-
-              </div>
-            )
-          }
+                      );
+                    })}
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
         </nav>
       </div>
     </header>

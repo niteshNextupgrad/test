@@ -48,3 +48,24 @@
 5. Serve production over HTTPS and enable notifications from Account → Notifications on each customer device.
 
 This package is an implementation update for local/staging testing, not a declaration of production readiness. Complete the live workflow and security checks before accepting real customer orders.
+
+
+## Seller, catalog variants and storefront update
+
+- Added the `/seller` workspace and mounted seller-protected backend routes for dashboard metrics, seller-owned products, image upload and seller orders.
+- Seller users are routed to the seller workspace after password or Google sign-in. Customer profile routes redirect sellers to `/seller`.
+- Product editors support up to 10 product images, option-level colour/colour code, size, material, unit/value, SKU, price, discount and stock, plus flexible category attributes/specifications.
+- Cart and checkout use the selected option's current price and stock. Public listings show the lowest option price and derive availability from option stock; server-side price filters and price sorting also use variant pricing.
+- Product detail pages include a selectable multi-image gallery.
+- Orders include placed/confirmed/processing/packed/shipped/out-for-delivery/delivered/cancelled milestones. New updates store timestamps and notes; older events only show a recorded timestamp when one exists.
+- Added the `seed:demo-catalogue` script and setup notes. It preserves user accounts, creates enough active demo product listings to reach 20 per existing category, and adds missing brand/banner/campaign/coupon/store-setting sample records. It does not generate fake customers, orders, payments, refunds or reviews.
+- Existing zero-stock inventory is preserved. New demo listings receive demo stock, and legacy products without variants have their existing aggregate stock distributed across the introduced options.
+- Seller order status changes are enabled for orders wholly containing that seller's products. For a mixed-seller order, the seller sees their own lines while the store administrator manages the shared order-level status.
+
+## Additional validation for this update
+
+- Backend Node.js syntax checks: 74 files passed.
+- Frontend JavaScript/JSX parser checks: 86 files passed.
+- Frontend local module paths and named imports from `services/api.js`: passed.
+- JSON configuration parsing: 7 files passed.
+- A full framework production build and live integrations still require installing dependencies and testing with the project's configured MongoDB, Cloudinary and payment credentials.

@@ -30,7 +30,8 @@ export default function LoginPage() {
         setUser(res?.data || null)
         toast.success(res?.message || 'User login successfull')
         reset()
-        router.replace(ADMIN_ROLES.includes(normalizeRole(res?.data?.role)) ? "/admin" : "/profile");
+        const role = normalizeRole(res?.data?.role);
+        router.replace(ADMIN_ROLES.includes(role) ? "/admin" : role === "seller" ? "/seller" : "/profile");
       }
     } catch (error) {
       toast.error(error?.response?.data?.message || 'Login failed. Please try again.');

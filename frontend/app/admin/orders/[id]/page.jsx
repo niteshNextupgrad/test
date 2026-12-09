@@ -26,13 +26,11 @@ import {
     getAdminOrderById,
     updateAdminOrderStatus,
 } from '@/services/api';
+import OrderTimeline from '@/components/orders/OrderTimeline';
 
 const ORDER_STATUSES = [
-    'PENDING',
-    'CONFIRMED',
-    'SHIPPED',
-    'DELIVERED',
-    'CANCELLED',
+    'PENDING', 'CONFIRMED', 'PROCESSING', 'PACKED',
+    'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED',
 ];
 
 const statusSchema = yup.object({
@@ -65,7 +63,10 @@ const formatDate = (date) => {
 const statusStyles = {
     PENDING: 'bg-amber-50 text-amber-700 border-amber-200',
     CONFIRMED: 'bg-blue-50 text-blue-700 border-blue-200',
+    PROCESSING: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+    PACKED: 'bg-indigo-50 text-indigo-700 border-indigo-200',
     SHIPPED: 'bg-violet-50 text-violet-700 border-violet-200',
+    OUT_FOR_DELIVERY: 'bg-orange-50 text-orange-700 border-orange-200',
     DELIVERED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     CANCELLED: 'bg-red-50 text-red-700 border-red-200',
 };
@@ -125,6 +126,7 @@ export default function AdminOrderDetailsPage() {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [updating, setUpdating] = useState(false);
+    const [statusNote, setStatusNote] = useState('');
 
     const {
         register,
@@ -192,6 +194,7 @@ export default function AdminOrderDetailsPage() {
                 order._id,
                 {
                     orderStatus: values.orderStatus,
+                    note: statusNote.trim(),
                 }
             );
 
@@ -202,6 +205,7 @@ export default function AdminOrderDetailsPage() {
             }
 
             setOrder(response.data);
+            setStatusNote('');
 
             reset({
                 orderStatus: response.data.orderStatus,
@@ -397,6 +401,8 @@ export default function AdminOrderDetailsPage() {
                 </div>
             </div>
 
+            <OrderTimeline order={order} />
+
             {/* Main content */}
             <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_350px]">
 
@@ -591,6 +597,11 @@ export default function AdminOrderDetailsPage() {
                                 )}
                             </div>
 
+                            <div>
+                                <label htmlFor="statusNote" className="mb-2 block text-sm font-medium text-gray-700">Update note (optional)</label>
+                                <textarea id="statusNote" value={statusNote} onChange={(event) => setStatusNote(event.target.value)} rows={3} maxLength={500} placeholder="Add a customer-facing or internal fulfilment note..." className="w-full rounded-xl border border-gray-200 px-3 py-3 text-sm outline-none focus:border-emerald-500" />
+                            </div>
+
                             <button
                                 type="submit"
                                 disabled={updating}
@@ -649,20 +660,14 @@ export default function AdminOrderDetailsPage() {
                     {/* Delivery information */}
                     <DetailCard title="Delivery Information" icon={Truck}>
                         <div className="space-y-1">
-                            <InfoRow
-                                label="Delivered"
-                                value={order.isDelivered ? 'Yes' : 'No'}
-                            />
-
-                            <InfoRow
-                                label="Delivered At"
-                                value={formatDate(order.deliveredAt)}
-                            />
-
-                            <InfoRow
-                                label="Order Created"
-                                value={formatDate(order.createdAt)}
-                            />
+                            <InfoRow label="Order placed" value={formatDate(order.createdAt)} />
+                            <InfoRow label="Confirmed" value={formatDate(order.confirmedAt)} />
+                            <InfoRow label="Processing started" value={formatDate(order.processingAt)} />
+                            <InfoRow label="Packed" value={formatDate(order.packedAt)} />
+                            <InfoRow label="Shipped" value={formatDate(order.shippedAt)} />
+                            <InfoRow label="Out for delivery" value={formatDate(order.outForDeliveryAt)} />
+                            <InfoRow label="Delivered" value={formatDate(order.deliveredAt)} />
+                            <InfoRow label="Cancelled" value={formatDate(order.cancelledAt)} />
 
                             <InfoRow
                                 label="Last Updated"

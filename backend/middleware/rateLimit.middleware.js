@@ -3,7 +3,7 @@ import rateLimit from "express-rate-limit";
 // General API rate limit
 export const apiLimiter = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 150, // limit each IP to 150 requests per window
+  max: 250, // limit each IP to 250 requests per window
   message: {
     success: false,
     message: "Too many requests from this IP, please try again after 10 minutes"

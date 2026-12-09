@@ -19,6 +19,7 @@ import reviewRoutes from './routes/review.routes.js';
 import couponRoutes from './routes/coupon.routes.js';
 import wishlistRoutes from './routes/wishlist.routes.js';
 import adminRoutes from './routes/admin/index.js';
+import sellerRoutes from './routes/seller.routes.js';
 import contactRoutes from './routes/contact.routes.js';
 import storefrontRoutes from './routes/storefront.routes.js';
 import workflowRoutes from './routes/workflow.routes.js';
@@ -82,6 +83,7 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/coupons', couponRoutes);
 app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/seller', sellerRoutes);
 
 // 404 Not Found Handler
 app.use(notFound);

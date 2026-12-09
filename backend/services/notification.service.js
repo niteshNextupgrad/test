@@ -56,7 +56,10 @@ export const notifyOrderStatus = async (order, status, previousStatus = '', chan
   const labels = {
     PENDING: ['Order placed', 'Your order has been placed and is awaiting confirmation.'],
     CONFIRMED: ['Order confirmed', 'Good news! Your order has been confirmed.'],
+    PROCESSING: ['Order being prepared', 'Your order is being prepared for dispatch.'],
+    PACKED: ['Order packed', 'Your order has been packed and is ready for dispatch.'],
     SHIPPED: ['Order shipped', 'Your order is on its way.'],
+    OUT_FOR_DELIVERY: ['Out for delivery', 'Your order is with the delivery partner and is due to arrive soon.'],
     DELIVERED: ['Order delivered', 'Your order has been delivered. Enjoy your purchase!'],
     CANCELLED: changedBy === 'customer' ? ['Order cancelled', 'You cancelled this order.'] : ['Order cancelled by the store', 'The store team has cancelled your order. Open order details for more information.'],
   };

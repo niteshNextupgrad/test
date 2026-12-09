@@ -18,11 +18,8 @@ import { toast } from 'sonner';
 import { getAdminOrders } from '@/services/api';
 
 const ORDER_STATUSES = [
-    'PENDING',
-    'CONFIRMED',
-    'SHIPPED',
-    'DELIVERED',
-    'CANCELLED',
+    'PENDING', 'CONFIRMED', 'PROCESSING', 'PACKED',
+    'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED',
 ];
 
 const formatCurrency = (amount = 0) => {
@@ -46,7 +43,10 @@ const formatDate = (date) => {
 const statusStyles = {
     PENDING: 'bg-amber-50 text-amber-700 border-amber-200',
     CONFIRMED: 'bg-blue-50 text-blue-700 border-blue-200',
+    PROCESSING: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+    PACKED: 'bg-indigo-50 text-indigo-700 border-indigo-200',
     SHIPPED: 'bg-violet-50 text-violet-700 border-violet-200',
+    OUT_FOR_DELIVERY: 'bg-orange-50 text-orange-700 border-orange-200',
     DELIVERED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     CANCELLED: 'bg-red-50 text-red-700 border-red-200',
 };
@@ -59,7 +59,7 @@ function StatusBadge({ status }) {
                 'border-gray-200 bg-gray-50 text-gray-600'
             }`}
         >
-            {status || 'UNKNOWN'}
+            {String(status || 'UNKNOWN').replaceAll('_', ' ')}
         </span>
     );
 }

@@ -110,6 +110,32 @@ export const updateAdminOrderStatus = async (id, payload) => (await api.put(`/ad
 // Admin catalogue APIs
 
 
+export const uploadAdminImages = async (files) => {
+    const formData = new FormData();
+    Array.from(files || []).forEach((file) => formData.append('images', file));
+    const response = await api.post('/admin/products/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+};
+
+// Seller workspace APIs. Seller endpoints enforce ownership in the backend.
+export const getSellerDashboard = async () => (await api.get('/seller/dashboard')).data;
+export const getSellerProducts = async () => (await api.get('/seller/products')).data;
+export const createSellerProduct = async (payload) => (await api.post('/seller/products', payload)).data;
+export const updateSellerProduct = async (id, payload) => (await api.put(`/seller/products/${id}`, payload)).data;
+export const deleteSellerProduct = async (id) => (await api.delete(`/seller/products/${id}`)).data;
+export const uploadSellerImages = async (files) => {
+    const formData = new FormData();
+    Array.from(files || []).forEach((file) => formData.append('images', file));
+    const response = await api.post('/seller/products/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+};
+export const getSellerOrders = async () => (await api.get('/seller/orders')).data;
+export const updateSellerOrderStatus = async (id, payload) => (await api.patch(`/seller/orders/${id}/status`, payload)).data;
+
 export const uploadAdminImage = async (file, type = 'products') => {
     const formData = new FormData();
 

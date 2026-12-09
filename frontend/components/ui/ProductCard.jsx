@@ -1,4 +1,5 @@
 'use client';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import { Heart, ShoppingBag, Check } from 'lucide-react';
@@ -15,7 +16,9 @@ export default function ProductCard({ product }) {
   const [liked, setLiked] = useState(false);
   const [added, setAdded] = useState(false);
   const [adding, setAdding] = useState(false);
+  
   const productId = product._id || product.id;
+  
   const discount = product.oldPrice && product.oldPrice > product.price
     ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
     : null;
@@ -55,7 +58,7 @@ export default function ProductCard({ product }) {
       toast.error('This sample product is not connected to the cart yet.');
       return;
     }
-    if (product.sizes?.length) {
+    if (product.hasVariants || product.variants?.length || product.sizes?.length) {
       window.location.assign(`/product/${productId}`);
       return;
     }
@@ -79,7 +82,7 @@ export default function ProductCard({ product }) {
   };
 
   return (
-    <article className="group relative flex flex-col">
+    <article className="group relative flex h-full flex-col">
       <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-sand">
         <Link href={`/product/${productId}`} className="absolute inset-0 block">
           <ProductImage product={product} />
@@ -97,13 +100,31 @@ export default function ProductCard({ product }) {
         </button>
       </div>
 
-      <div className="mt-4 flex flex-1 flex-col gap-1.5">
-        <p className="text-xs font-medium uppercase tracking-wider text-ink-mute">{product.category?.name || product.category || 'Uncategorized'}</p>
-        <Link href={`/product/${productId}`} className="font-semibold leading-snug text-ink transition hover:text-brand-600">{product.name}</Link>
+      <div className="mt-3 flex flex-1 flex-col gap-1">
+        <p className="truncate text-[10px] font-medium uppercase tracking-wider text-ink-mute sm:text-xs">
+          {product.category?.name || product.category || 'Uncategorized'}
+        </p>
+        
+        {/* Removed min-h completely so the title takes up only as much space as it needs */}
+        <Link 
+          href={`/product/${productId}`} 
+          className="line-clamp-2 block font-semibold leading-snug text-ink transition hover:text-brand-600"
+        >
+          {product.name}
+        </Link>
+        
         <Rating value={Number(product.rating) || 0} reviews={product.reviews} />
-        <div className="mt-1 flex items-baseline gap-2">
-          <span className="text-base font-bold">{money(product.price)}</span>
-          {product.oldPrice && <span className="text-sm text-ink-mute line-through">{money(product.oldPrice)}</span>}
+        
+        {/* mt-auto pushes the price to the bottom so prices always align, regardless of title length */}
+        <div className="mt-auto flex flex-wrap items-baseline gap-1.5 pt-2 sm:gap-2">
+          <span className="text-[15px] font-bold sm:text-base">
+            {product.pricePrefix || ''}{money(product.price)}
+          </span>
+          {product.oldPrice && (
+            <span className="text-[11px] text-ink-mute line-through sm:text-xs">
+              {money(product.oldPrice)}
+            </span>
+          )}
         </div>
       </div>
     </article>

@@ -60,10 +60,10 @@ h3,
   outline-offset: 2px;
 }
 
-/* a:hover,
+a:hover,
 button:hover {
   cursor: pointer !important;
-} */
+}
 /* ---------- Reusable component classes ---------- */
 @layer components {
   .container-x {

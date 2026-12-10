@@ -46,10 +46,6 @@ export default function LoginPage() {
       <h1 className="text-3xl font-semibold">Sign in</h1>
       <p className="mt-2 text-sm text-ink-soft">Enter your details to access your account.</p>
 
-      <div className="mt-8">
-        <SocialButtons />
-      </div>
-
       <form className="space-y-5" onSubmit={handleSubmit(handleUserLogin)}>
         <div>
           <label className="field-label">Email</label>
@@ -73,6 +69,7 @@ export default function LoginPage() {
           {isSubmitting ? "Signing in..." : "Sign in"}
         </button>
       </form>
+      <SocialButtons />
 
       <p className="mt-8 text-center text-sm text-ink-soft">
         New to MyStore? <Link href="/register" className="font-semibold text-brand-600 hover:underline">Create an account</Link>

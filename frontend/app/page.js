@@ -1,4 +1,3 @@
-
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -21,6 +20,18 @@ import { getProductDisplayPricing, getProductDisplayStock } from '@/lib/product-
 import TrackedBanner from '@/components/ui/TrackedBanner';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
+export const metadata = {
+  title: 'Shop Clothing, Electronics, Mobiles & Home Essentials',
+  description: 'Explore quality clothing, electronics, mobiles and home essentials at MyStore. Discover new arrivals, compare prices and shop online.',
+  alternates: { canonical: '/' },
+  openGraph: {
+    title: 'Shop quality products online | MyStore',
+    description: 'Discover clothing, electronics, mobiles and home essentials at MyStore.',
+    url: '/',
+    type: 'website',
+  },
+};
 
 const catIcons = {
   shirt: Shirt,
@@ -116,7 +127,7 @@ function ProductShowcase({ products }) {
 
   if (showcase.length === 0) {
     return (
-      <div className="relative flex h-[420px] items-center justify-center rounded-[2rem] bg-gradient-to-br from-[#e9dccb] via-[#d8e2dc] to-[#dcd6e8] lg:h-[520px]">
+      <div className="relative flex h-[420px] items-center justify-center rounded-[2rem] bg-gradient-to-br from-[#e9dccb] via-[#d8e2dc] to-[#dcd6e8] dark:from-brand-50 dark:via-sand dark:to-brand-100 lg:h-[520px]">
         <div className="text-center">
           <ShoppingBag className="mx-auto h-24 w-24 text-brand-600/50" />
           <p className="mt-4 text-lg font-semibold text-ink">
@@ -138,7 +149,7 @@ function ProductShowcase({ products }) {
     <div className="relative mx-auto h-[430px] w-full max-w-lg lg:h-[540px]">
 
       {/* Main product image */}
-      <div className="absolute right-2 top-2 h-[340px] w-[72%] overflow-hidden rounded-[2rem] bg-[#e9e4dc] shadow-xl lg:right-0 lg:h-[410px] lg:w-[72%]">
+      <div className="absolute right-2 top-2 h-[340px] w-[72%] overflow-hidden rounded-[2rem] bg-[#e9e4dc] shadow-xl dark:bg-sand lg:right-0 lg:h-[410px] lg:w-[72%]">
         {mainProduct.image ? (
           <img
             src={mainProduct.image}
@@ -149,14 +160,14 @@ function ProductShowcase({ products }) {
           <ShoppingBag className="absolute inset-0 m-auto h-24 w-24 text-ink/30" />
         )}
 
-        <div className="absolute left-4 top-4 rounded-full bg-white/90 px-4 py-2 text-xs font-semibold text-ink backdrop-blur">
+        <div className="absolute left-4 top-4 rounded-full bg-surface/90 px-4 py-2 text-xs font-semibold text-ink backdrop-blur">
           Featured collection
         </div>
       </div>
 
       {/* Second product */}
       {secondProduct && (
-        <div className="absolute bottom-2 left-0 z-10 h-[220px] w-[48%] overflow-hidden rounded-[1.6rem] border-4 border-white bg-[#cfdcd6] shadow-2xl lg:bottom-0 lg:h-[270px]">
+        <div className="absolute bottom-2 left-0 z-10 h-[220px] w-[48%] overflow-hidden rounded-[1.6rem] border-4 border-surface bg-[#cfdcd6] shadow-2xl dark:bg-sand lg:bottom-0 lg:h-[270px]">
           {secondProduct.image ? (
             <img
               src={secondProduct.image}
@@ -171,7 +182,7 @@ function ProductShowcase({ products }) {
 
       {/* Third product floating card */}
       {thirdProduct && (
-        <div className="absolute bottom-12 right-0 z-20 w-[68%] rounded-2xl border border-white/70 bg-white/95 p-3 shadow-2xl backdrop-blur lg:bottom-14 lg:w-[62%]">
+        <div className="absolute bottom-12 right-0 z-20 w-[68%] rounded-2xl border border-line bg-surface/95 p-3 shadow-2xl backdrop-blur lg:bottom-14 lg:w-[62%]">
           <div className="flex items-center gap-3">
             <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-sand">
               {thirdProduct.image ? (
@@ -336,7 +347,7 @@ export default async function HomePage() {
 
           {/* Hero content */}
           <div className="relative z-10 animate-fade-up">
-            <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold text-ink-soft shadow-sm">
+            <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink-soft shadow-sm">
               <ShoppingBag className="h-4 w-4 text-accent" />
               Discover your next favourite
             </span>
@@ -411,7 +422,7 @@ export default async function HomePage() {
       </section>
 
       {/* ================= TRUST BENEFITS ================= */}
-      <section className="border-b border-line bg-white py-6">
+      <section className="border-b border-line bg-surface py-6">
         <div className="container-x grid grid-cols-2 gap-6 md:grid-cols-4">
 
           <div className="flex items-center gap-3">
@@ -543,7 +554,7 @@ export default async function HomePage() {
       </section>
 
       {/* ================= TRENDING PRODUCTS ================= */}
-      <section className="bg-[#faf8f5] py-16 md:py-20">
+      <section className="bg-paper py-16 md:py-20">
         <div className="container-x">
 
           <SectionHeading
@@ -629,7 +640,7 @@ export default async function HomePage() {
       )}
 
       {/* ================= NEW ARRIVALS ================= */}
-      <section className="bg-[#faf8f5] py-16 md:py-20">
+      <section className="bg-paper py-16 md:py-20">
         <div className="container-x">
 
           <SectionHeading

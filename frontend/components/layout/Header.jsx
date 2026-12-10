@@ -10,6 +10,7 @@ import {
   Bell,
   ChevronDown,
 } from 'lucide-react';
+import ThemeToggle from '@/components/ui/ThemeToggle';
 
 import MobileMenu from './MobileMenu';
 import useAuth from '@/hooks/useAuth';
@@ -248,7 +249,7 @@ export default function Header() {
   return (
     // Added w-full max-w-full overflow-x-clip to prevent horizontal scrolling
     <header className="sticky top-0 z-50 w-full max-w-full overflow-x-clip">
-      <div className="border-b border-line bg-white/95 backdrop-blur">
+      <div className="border-b border-line bg-surface/95 backdrop-blur">
         
         {/* Main Header */}
         <div className="container-x flex h-16 w-full items-center justify-between gap-2 sm:gap-4 md:h-20 md:gap-8">
@@ -278,13 +279,15 @@ export default function Header() {
             <input
               type="search"
               name="q"
+              aria-label="Search products and brands"
               placeholder="Search for products, brands and more"
-              className="w-full rounded-full border border-transparent bg-sand py-3 pl-11 pr-4 text-sm outline-none transition placeholder:text-ink-mute focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10"
+              className="w-full rounded-full border border-transparent bg-sand py-3 pl-11 pr-4 text-sm text-ink outline-none transition placeholder:text-ink-mute focus:border-brand-500 focus:bg-surface focus:ring-4 focus:ring-brand-500/10"
             />
           </form>
 
           {/* Header Actions */}
           <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+            <ThemeToggle />
             
             {isLoggedIn && (
               <Link
@@ -359,7 +362,7 @@ export default function Header() {
         </div>
 
         {/* Desktop Navigation */}
-        <nav className="hidden border-t border-line md:block">
+        <nav aria-label="Main navigation" className="hidden border-t border-line md:block">
           {!isAuthPage && (
             <div className="container-x flex h-12 items-center justify-center gap-5 px-4 text-sm font-medium lg:gap-8">
               {nav.visible.map((item) => {
@@ -392,7 +395,7 @@ export default function Header() {
                     <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
                   </summary>
 
-                  <div className="absolute right-0 top-full z-50 mt-1 max-h-80 w-64 overflow-y-auto rounded-xl border border-line bg-white p-2 shadow-xl">
+                  <div className="absolute right-0 top-full z-50 mt-1 max-h-80 w-64 overflow-y-auto rounded-xl border border-line bg-surface p-2 shadow-xl">
                     {nav.more.map((category) => {
                       const active = isNavItemActive(category);
 

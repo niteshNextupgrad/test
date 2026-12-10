@@ -57,6 +57,42 @@ async function fetchRelated(categoryId, currentId) {
   }
 }
 
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  if (!isMongoId(id)) {
+    return { title: 'Product not found', robots: { index: false, follow: false } };
+  }
+
+  const rawProduct = await fetchProduct(id).catch(() => null);
+  if (!rawProduct) {
+    return { title: 'Product not found', robots: { index: false, follow: false } };
+  }
+
+  const title = `${rawProduct.name} online`;
+  const description = String(rawProduct.description || `Shop ${rawProduct.name} at MyStore.`)
+    .replace(/\s+/g, ' ')
+    .slice(0, 155);
+  const image = rawProduct.images?.[0];
+
+  return {
+    title,
+    description,
+    alternates: { canonical: `/product/${rawProduct._id}` },
+    openGraph: {
+      type: 'website',
+      title,
+      description,
+      images: image ? [{ url: image, alt: rawProduct.name }] : [],
+    },
+    twitter: {
+      card: image ? 'summary_large_image' : 'summary',
+      title,
+      description,
+      images: image ? [image] : [],
+    },
+  };
+}
+
 export default async function ProductDetailsPage({ params }) {
   const { id } = await params;
   let product;
@@ -80,8 +116,37 @@ export default async function ProductDetailsPage({ params }) {
     ...(product.attributes || {}),
   });
 
+  const productSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description,
+    image: (product.images?.length ? product.images : [product.image]).filter(Boolean),
+    brand: product.brand ? { '@type': 'Brand', name: product.brand } : undefined,
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'INR',
+      price: Number(product.price) || 0,
+      availability: Number(product.stock) > 0
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+      url: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/product/${productId}`,
+    },
+    aggregateRating: Number(product.reviews) > 0 ? {
+      '@type': 'AggregateRating',
+      ratingValue: Number(product.rating) || 0,
+      reviewCount: Number(product.reviews) || 0,
+    } : undefined,
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(productSchema).replace(/</g, '\\u003c'),
+        }}
+      />
       <PageHeader title={product.name} crumbs={[{ label: 'Shop', href: '/shop' }, { label: product.category }]} />
       <div className="container-x py-12">
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">

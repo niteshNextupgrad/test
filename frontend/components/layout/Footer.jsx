@@ -14,7 +14,7 @@ export default function Footer() {
   return (
     <footer className="mt-auto">
       {/* Perks strip */}
-      <div className="border-y border-line bg-white">
+      <div className="border-y border-line bg-surface">
         <div className="container-x grid grid-cols-2 gap-6 py-8 lg:grid-cols-4">
           {perks.map(({ icon: Icon, title, text }) => (
             <div key={title} className="flex items-center gap-3">
@@ -30,7 +30,7 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="bg-brand-900 text-white">
+      <div className="bg-[#0f2a1f] text-white dark:border-t dark:border-line dark:bg-[#0b120e]">
         <div className="container-x grid gap-12 py-16 lg:grid-cols-12">
           {/* Brand + newsletter */}
           <div className="lg:col-span-5">

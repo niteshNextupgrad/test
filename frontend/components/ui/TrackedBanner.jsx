@@ -8,7 +8,7 @@ import { trackBannerEvent } from '@/services/api';
 export default function TrackedBanner({ banner, compact = false }) {
   useEffect(() => {
     if (banner?._id && banner?.campaignId) {
-      trackBannerEvent(banner._id, 'impression').catch(() => {});
+      trackBannerEvent(banner._id, 'impression').catch(() => { });
     }
   }, [banner?._id, banner?.campaignId]);
 
@@ -20,8 +20,7 @@ export default function TrackedBanner({ banner, compact = false }) {
       ? 'md:hidden'
       : '';
   const external = /^https?:\/\//i.test(banner.link || '');
-  const className = `group relative block overflow-hidden rounded-3xl bg-brand-900 text-white ${compact ? 'min-h-[210px]' : 'min-h-[260px]'} ${visibilityClass}`;
-  const content = (
+  const className = `group relative block overflow-hidden rounded-3xl bg-[#0f2a1f] dark:bg-[#0b120e] text-white ${compact ? 'min-h-[210px]' : 'min-h-[260px]'} ${visibilityClass}`; const content = (
     <>
       <img src={banner.image} alt={banner.title || 'Store promotion'} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.025]" />
       <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/10" />
@@ -36,8 +35,8 @@ export default function TrackedBanner({ banner, compact = false }) {
 
   const handleClick = () => {
     if (!banner.campaignId) return;
-    try { localStorage.setItem('mystore_campaign_id', String(banner.campaignId)); } catch {}
-    trackBannerEvent(banner._id, 'click').catch(() => {});
+    try { localStorage.setItem('mystore_campaign_id', String(banner.campaignId)); } catch { }
+    trackBannerEvent(banner._id, 'click').catch(() => { });
   };
 
   return external

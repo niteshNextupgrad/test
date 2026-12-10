@@ -4,7 +4,7 @@ import { Check, ShieldCheck, PackageCheck, Heart } from 'lucide-react';
 export default function AuthShell({ heading, points, children }) {
   return (
     <div className="grid min-h-[calc(100vh-10rem)] lg:grid-cols-2">
-      <div className="relative hidden overflow-hidden bg-brand-900 p-14 text-white lg:flex lg:flex-col lg:justify-between">
+      <div className="relative hidden overflow-hidden bg-[#0f2a1f] p-14 text-white dark:border-r dark:border-line dark:bg-[#0b120e] lg:flex lg:flex-col lg:justify-between">
         <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-500/40 blur-3xl" />
         <div className="absolute -bottom-24 -left-16 h-96 w-96 rounded-full bg-gold/20 blur-3xl" />
 

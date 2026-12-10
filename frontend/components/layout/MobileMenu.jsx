@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -108,7 +107,7 @@ export default function MobileMenu({
 
             {/* Drawer */}
             <aside
-              className="absolute inset-y-0 left-0 flex w-[85vw] max-w-[360px] flex-col overflow-hidden bg-white shadow-2xl"
+              className="absolute inset-y-0 left-0 flex w-[85vw] max-w-[360px] flex-col overflow-hidden bg-surface shadow-2xl"
               style={{
                 paddingTop: 'env(safe-area-inset-top)',
               }}
@@ -226,7 +225,7 @@ export default function MobileMenu({
 
               {/* Bottom actions */}
               <div
-                className="shrink-0 border-t border-line bg-white px-5 pb-4 pt-4"
+                className="shrink-0 border-t border-line bg-surface px-5 pb-4 pt-4"
                 style={{
                   paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
                 }}

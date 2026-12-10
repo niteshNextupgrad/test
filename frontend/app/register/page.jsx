@@ -47,10 +47,6 @@ export default function RegisterPage() {
       <h1 className="text-3xl font-semibold">Create your account</h1>
       <p className="mt-2 text-sm text-ink-soft">It takes less than a minute.</p>
 
-      <div className="mt-8">
-        <SocialButtons />
-      </div>
-
       <form className="space-y-4" onSubmit={handleSubmit((d) => handleUserRegister(d))}>
         <div>
           <label className="field-label">Full name</label>
@@ -89,6 +85,7 @@ export default function RegisterPage() {
           {isSubmitting ? 'Creating...' : 'Create account'}
         </button>
       </form>
+      <SocialButtons />
 
       <p className="mt-8 text-center text-sm text-ink-soft">
         Already have an account? <Link href="/login" className="font-semibold text-brand-600 hover:underline">Sign in</Link>

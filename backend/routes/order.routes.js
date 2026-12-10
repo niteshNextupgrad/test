@@ -16,7 +16,7 @@ router.get("/", protect, getOrders);
 router.get("/me", protect, getMyOrders);
 router.post("/", protect, createOrder);
 router.get("/:id", protect, getOrder);
-router.put("/:id/cancel", protect, cancelOrder);  // <-- ADD THIS
+router.put("/:id/cancel", protect, cancelOrder);
 router.put("/:id/status", protect, sellerOrAdmin, updateOrderStatus);
 
 export default router;

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Heart, ShoppingBag, Check } from 'lucide-react';
+import { CompareButton } from '@/components/product/ProductEngagement';
 import { toast } from 'sonner';
 import ProductImage from './ProductImage';
 import Rating from './Rating';
@@ -126,6 +127,7 @@ export default function ProductCard({ product }) {
             </span>
           )}
         </div>
+        <div className="mt-2"><CompareButton product={{ ...product, _id: productId }} /></div>
       </div>
     </article>
   );

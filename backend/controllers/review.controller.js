@@ -9,6 +9,7 @@ import { sendResponse } from "../controllers/auth.controller.js";
 export const getProductReviews = async (req, res) => {
   try {
     const reviews = await Review.find({ product: req.params.productId, moderationStatus: "APPROVED" })
+      .select("rating title comment createdAt user sellerReply sellerReplyAt")
       .populate("user", "name avatar")
       .sort({ createdAt: -1 });
 
@@ -31,8 +32,13 @@ export const createReview = async (req, res) => {
     }
 
     if (!orderId || !Number.isInteger(Number(orderItemIndex))) return sendResponse(res, 400, false, "A delivered order is required to review a product");
-    const order = await Order.findOne({ _id: orderId, user: req.user.id, orderStatus: "DELIVERED" });
-    const purchasedItem = order?.orderItems?.[Number(orderItemIndex)];
+    const order = await Order.findOne({ _id: orderId, user: req.user.id });
+    const isDelivered = Boolean(order && order.orderStatus !== "CANCELLED" && !order.isCancelled && (
+      String(order.orderStatus || "").toUpperCase() === "DELIVERED" ||
+      order.isDelivered === true ||
+      Boolean(order.deliveredAt)
+    ));
+    const purchasedItem = isDelivered ? order?.orderItems?.[Number(orderItemIndex)] : null;
     if (!purchasedItem || String(purchasedItem.productId) !== String(productId)) return sendResponse(res, 403, false, "You can review only a product from your delivered order");
     if (!Number.isInteger(Number(rating)) || Number(rating) < 1 || Number(rating) > 5 || !String(comment || "").trim()) return sendResponse(res, 400, false, "Provide a rating from 1 to 5 and a review comment");
 
@@ -74,6 +80,16 @@ export const updateReview = async (req, res) => {
   try {
     const { rating, title, comment } = req.body;
 
+    if (rating !== undefined && (!Number.isInteger(Number(rating)) || Number(rating) < 1 || Number(rating) > 5)) {
+      return sendResponse(res, 400, false, "Rating must be a whole number from 1 to 5");
+    }
+    if (title !== undefined && String(title).trim().length > 100) {
+      return sendResponse(res, 400, false, "Review title must be 100 characters or less");
+    }
+    if (comment !== undefined && (!String(comment).trim() || String(comment).trim().length > 1000)) {
+      return sendResponse(res, 400, false, "Review comment must contain 1 to 1000 characters");
+    }
+
     const review = await Review.findById(req.params.id);
     if (!review) {
       return sendResponse(res, 404, false, "Review not found");
@@ -84,9 +100,9 @@ export const updateReview = async (req, res) => {
     }
 
     review.moderationStatus = "PENDING";
-    review.rating = rating || review.rating;
-    review.title = title || review.title;
-    review.comment = comment || review.comment;
+    if (rating !== undefined) review.rating = Number(rating);
+    if (title !== undefined) review.title = String(title).trim();
+    if (comment !== undefined) review.comment = String(comment).trim();
 
     const updatedReview = await review.save();
 

@@ -8,12 +8,19 @@ import crypto from "crypto";
 import { sendPasswordResetEmail, sendWelcomeEmail } from "../utils/email.service.js";
 import AuditLog from "../models/audit-log.model.js";
 
-// Cookie options
+// Refresh sessions stay valid this many days and are renewed (sliding) on every refresh,
+// so a customer who visits at least once in this window is never asked to sign in again.
+const REFRESH_DAYS = Math.max(1, Number(process.env.REFRESH_TOKEN_DAYS) || 30);
+// Old refresh token stays usable for this many seconds after rotation, so two tabs that
+// refresh at the same moment do not log the user out.
+const REFRESH_GRACE_SECONDS = 30;
+
+// Cookie options. "lax" keeps the session when arriving from an email / WhatsApp / ad link.
 const cookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
-  sameSite: "strict",
-  maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+  sameSite: "lax",
+  maxAge: REFRESH_DAYS * 24 * 60 * 60 * 1000
 };
 
 // Generate access token (short lived - 15 min)
@@ -30,7 +37,7 @@ const generateRefreshToken = (user) => {
   return jwt.sign(
     { id: user._id, type: "refresh" },
     process.env.JWT_REFRESH_SECRET,
-    { expiresIn: process.env.JWT_REFRESH_EXPIRE || "7d" }
+    { expiresIn: process.env.JWT_REFRESH_EXPIRE || `${REFRESH_DAYS}d` }
   );
 };
 
@@ -54,7 +61,7 @@ const setTokenCookies = async (res, user) => {
   const refreshToken = generateRefreshToken(user);
 
   // Store refresh token in database for rotation tracking
-  await user.addRefreshToken(refreshToken, 7);
+  await user.addRefreshToken(refreshToken, REFRESH_DAYS);
 
   res.cookie("accessToken", accessToken, {
     ...cookieOptions,
@@ -215,7 +222,8 @@ export const refreshToken = async (req, res) => {
     }
 
     // Check if refresh token exists in user's stored tokens (rotation check)
-    const tokenExists = user.refreshTokens.some((t) => t.token === refreshToken);
+    const storedToken = user.refreshTokens.find((t) => t.token === refreshToken);
+    const tokenExists = Boolean(storedToken && new Date(storedToken.expiresAt) > new Date());
     if (!tokenExists) {
       // Token not found - possible theft, remove all tokens for security
       await user.removeAllRefreshTokens();
@@ -225,9 +233,11 @@ export const refreshToken = async (req, res) => {
     }
 
     // Rotate: remove old refresh token and add new one
-    await user.removeRefreshToken(refreshToken);
+    // The old token is kept for a few seconds (grace window) instead of being deleted at once.
+    const graceEnd = new Date(Date.now() + REFRESH_GRACE_SECONDS * 1000);
+    if (new Date(storedToken.expiresAt) > graceEnd) storedToken.expiresAt = graceEnd;
     const newRefreshToken = generateRefreshToken(user);
-    await user.addRefreshToken(newRefreshToken, 7);
+    await user.addRefreshToken(newRefreshToken, REFRESH_DAYS);
 
     // Set new access token cookie
     const accessToken = generateAccessToken(user);

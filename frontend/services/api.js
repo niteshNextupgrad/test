@@ -1,4 +1,5 @@
 import axios from 'axios';
+import useAuthStore from '@/store/auth-store';
 
 const baseURL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -35,6 +36,7 @@ const getAdminCollection = async (url, params = {}) => {
 
 
 let refreshPromise = null;
+let redirectingToLogin = false;
 
 api.interceptors.response.use(
     (response) => response,
@@ -59,7 +61,16 @@ api.interceptors.response.use(
             await refreshPromise;
             return api(originalRequest);
         } catch (refreshError) {
-            if (typeof window !== 'undefined') window.location.assign('/login');
+            if (typeof window !== 'undefined' && !redirectingToLogin) {
+                redirectingToLogin = true;
+
+                // Clear invalid persisted login state
+                useAuthStore.getState().logout();
+
+                // Redirect only once
+                window.location.replace('/login');
+            }
+
             return Promise.reject(refreshError);
         }
     }
@@ -121,10 +132,11 @@ export const uploadAdminImages = async (files) => {
 
 // Seller workspace APIs. Seller endpoints enforce ownership in the backend.
 export const getSellerDashboard = async () => (await api.get('/seller/dashboard')).data;
-export const getSellerProducts = async () => (await api.get('/seller/products')).data;
+export const getSellerProducts = async (params = {}) => (await api.get('/seller/products', { params })).data;
 export const createSellerProduct = async (payload) => (await api.post('/seller/products', payload)).data;
 export const updateSellerProduct = async (id, payload) => (await api.put(`/seller/products/${id}`, payload)).data;
 export const deleteSellerProduct = async (id) => (await api.delete(`/seller/products/${id}`)).data;
+export const restoreSellerProduct = async (id) => (await api.patch(`/seller/products/${id}/restore`)).data;
 export const uploadSellerImages = async (files) => {
     const formData = new FormData();
     Array.from(files || []).forEach((file) => formData.append('images', file));
@@ -133,7 +145,7 @@ export const uploadSellerImages = async (files) => {
     });
     return response.data;
 };
-export const getSellerOrders = async () => (await api.get('/seller/orders')).data;
+export const getSellerOrders = async (params = {}) => (await api.get('/seller/orders', { params })).data;
 export const updateSellerOrderStatus = async (id, payload) => (await api.patch(`/seller/orders/${id}/status`, payload)).data;
 
 export const uploadAdminImage = async (file, type = 'products') => {
@@ -243,3 +255,20 @@ export const importAdminProductsCsv = async (csv) => (await api.post('/admin/pro
 export const exportAdminProductsCsv = async () => (await api.get('/admin/products/export.csv', { responseType: 'blob' })).data;
 
 export const importSellerProductsCsv = async (csv) => (await api.post('/seller/products/import.csv', csv, { headers: { 'Content-Type': 'text/csv' } })).data;
+
+export const getSellerReviews = async (params = {}) => (await api.get('/seller/reviews', { params })).data;
+export const replyToSellerReview = async (id, reply) => (await api.post(`/seller/reviews/${id}/reply`, { reply })).data;
+export const reportSellerReview = async (id, reason) => (await api.post(`/seller/reviews/${id}/report`, { reason })).data;
+
+// Customer product discovery and engagement
+export const getProductQuestions = async (productId, params = {}) => (await api.get(`/engagement/products/${productId}/questions`, { params })).data;
+export const askProductQuestion = async (productId, question) => (await api.post(`/engagement/products/${productId}/questions`, { question })).data;
+export const createProductPriceAlert = async (productId, targetPrice) => (await api.post(`/engagement/products/${productId}/price-alert`, { targetPrice })).data;
+export const getMyPriceAlerts = async () => (await api.get('/engagement/price-alerts/me')).data;
+export const deleteMyPriceAlert = async (alertId) => (await api.delete(`/engagement/price-alerts/${alertId}`)).data;
+export const getSellerProductQuestions = async (params = {}) => (await api.get('/engagement/seller/questions', { params })).data;
+export const answerSellerProductQuestion = async (questionId, answer) => (await api.post(`/engagement/seller/questions/${questionId}/answer`, { answer })).data;
+export const getAdminProductQuestions = async (params = {}) => (await api.get('/admin/questions', { params })).data;
+export const moderateAdminProductQuestion = async (questionId, status) => (await api.patch(`/admin/questions/${questionId}`, { status })).data;
+
+export const getAdminInventoryMovements = async (params = {}) => (await api.get('/admin/inventory/movements', { params })).data;

@@ -11,6 +11,8 @@ import RolePermission from '../models/role-permission.model.js';
 import Order from '../models/order.model.js';
 import Product from '../models/product.model.js';
 import Payment from '../models/payment.model.js';
+import { recordInventoryMovement } from '../services/inventory.service.js';
+import { createUserNotification } from '../services/notification.service.js';
 
 const ok = (res, data, message = 'Success', status = 200) => res.status(status).json({ success: true, message, data });
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
@@ -96,6 +98,15 @@ export const adminUpdateReturn = async (req, res) => {
     const { status, adminNote = '' } = req.body;
     const transitions = { REQUESTED: ['APPROVED', 'REJECTED'], APPROVED: ['RECEIVED'], RECEIVED: [], REJECTED: [], REFUNDED: [] };
     if (!transitions[item.status]?.includes(status)) return fail(res, 400, `Cannot change return from ${item.status} to ${status}`);
+    if (status === 'RECEIVED') {
+      for (const line of item.items) {
+        const variantId = line.variant?.variantId;
+        const exists = variantId && validId(variantId)
+          ? await Product.exists({ _id: line.productId, 'variants._id': variantId })
+          : await Product.exists({ _id: line.productId });
+        if (!exists) return fail(res, 409, `Cannot receive ${line.name}: its product or selected variant no longer exists`);
+      }
+    }
     item.status = status; item.adminNote = String(adminNote).slice(0, 2000); item.decidedBy = req.user.id;
     if (status === 'APPROVED' || status === 'REJECTED') item.decidedAt = new Date();
     if (status === 'RECEIVED') {
@@ -114,7 +125,24 @@ export const adminUpdateReturn = async (req, res) => {
       }
     }
     await item.save();
-    if (status === 'RECEIVED') await Promise.all(item.items.map((line) => Product.updateOne({ _id: line.productId }, { $inc: { stock: line.quantity } })));
+    if (status === 'RECEIVED') {
+      for (const line of item.items) {
+        const variantId = line.variant?.variantId;
+        if (variantId && validId(variantId)) {
+          const updated = await Product.updateOne(
+            { _id: line.productId, 'variants._id': variantId },
+            { $inc: { 'variants.$.stock': line.quantity, stock: line.quantity } }
+          );
+          if (!updated.matchedCount) return fail(res, 409, `Could not restore variant stock for ${line.name}; verify the product variant before completing this return`);
+          const refreshed = await Product.findById(line.productId).select('stock').lean();
+          await recordInventoryMovement({ productId: line.productId, variantId, sku: line.variant?.sku || '', movementType: 'RETURN_RESTOCKED', quantityDelta: Number(line.quantity), newStock: Number(refreshed?.stock || 0), note: 'Returned item restocked', reference: String(item._id), actor: req.user.id });
+        } else {
+          const updated = await Product.findByIdAndUpdate(line.productId, { $inc: { stock: line.quantity } }, { new: true }).select('stock').lean();
+          await recordInventoryMovement({ productId: line.productId, movementType: 'RETURN_RESTOCKED', quantityDelta: Number(line.quantity), newStock: Number(updated?.stock || 0), note: 'Returned item restocked', reference: String(item._id), actor: req.user.id });
+        }
+      }
+    }
+    await createUserNotification({ userId: item.user, title: `Return ${status.toLowerCase()}`, message: status === 'RECEIVED' ? 'Your returned items were received. A refund request has been created for processing.' : `Your return request status is now ${status.toLowerCase()}.`, link: '/profile/orders', dedupeKey: `return:${item._id}:status:${status}` });
     return ok(res, item, status === 'RECEIVED' ? 'Items received, stock restored and refund request created for processing' : 'Return updated');
   } catch (e) { return fail(res, 500, e.message); }
 };
@@ -127,16 +155,19 @@ export const adminUpdateRefund = async (req, res) => {
     if (action === 'approve') {
       if (refund.status !== 'REQUESTED') return fail(res, 400, 'Only requested refunds can be approved');
       refund.status = 'APPROVED'; refund.adminNote = String(adminNote).slice(0, 2000); await refund.save();
+      await createUserNotification({ userId: refund.user, title: 'Refund approved', message: 'Your refund request has been approved and is awaiting processing.', link: '/profile/orders', dedupeKey: `refund:${refund._id}:approved` });
       return ok(res, refund, 'Refund approved. Process it when ready.');
     }
     if (action === 'retry') {
       if (refund.status !== 'FAILED') return fail(res, 400, 'Only failed refunds can be retried');
       refund.status = 'APPROVED'; refund.adminNote = String(adminNote).slice(0, 2000); await refund.save();
+      await createUserNotification({ userId: refund.user, title: 'Refund retry started', message: 'Your previously failed refund has been queued for another processing attempt.', link: '/profile/orders', dedupeKey: `refund:${refund._id}:retry:${Date.now()}` });
       return ok(res, refund, 'Refund is ready to be processed again');
     }
     if (action === 'reject') {
       if (refund.status !== 'REQUESTED' && refund.status !== 'APPROVED') return fail(res, 400, 'This refund cannot be rejected now');
       refund.status = 'REJECTED'; refund.adminNote = String(adminNote).slice(0, 2000); refund.processedBy = req.user.id; await refund.save();
+      await createUserNotification({ userId: refund.user, title: 'Refund request update', message: 'Your refund request was rejected. Open your order details or contact support for more information.', link: '/profile/orders', dedupeKey: `refund:${refund._id}:rejected` });
       return ok(res, refund, 'Refund rejected');
     }
     if (action !== 'process' || refund.status !== 'APPROVED') return fail(res, 400, 'Approve the refund before processing it');
@@ -161,9 +192,11 @@ export const adminUpdateRefund = async (req, res) => {
         if (refund.payment && processedTotal[0]?.total >= Number(orderRecord?.totalPrice || 0) - 0.01) await Payment.updateOne({ _id: refund.payment._id || refund.payment }, { $set: { status: 'REFUNDED' } });
         if (refund.returnRequest) await ReturnRequest.updateOne({ _id: refund.returnRequest }, { $set: { status: 'REFUNDED' } });
       }
+      await createUserNotification({ userId: refund.user, title: finalStatus === 'PROCESSED' ? 'Refund processed' : 'Refund processing', message: finalStatus === 'PROCESSED' ? `Your refund of ₹${Number(refund.amount).toLocaleString('en-IN')} has been processed.` : 'Your refund has been submitted to the payment provider and is awaiting settlement.', link: '/profile/orders', dedupeKey: `refund:${refund._id}:${finalStatus.toLowerCase()}` });
       return ok(res, refund, finalStatus === 'PROCESSED' ? 'Refund processed successfully' : 'Refund submitted to Razorpay and is awaiting settlement');
     } catch (gatewayError) {
       refund.status = 'FAILED'; refund.adminNote = `${String(adminNote).slice(0, 1500)} ${gatewayError.message}`.trim(); refund.processedBy = req.user.id; await refund.save();
+      await createUserNotification({ userId: refund.user, title: 'Refund processing failed', message: 'We could not complete your refund yet. Our store team can retry the payment.', link: '/profile/orders', dedupeKey: `refund:${refund._id}:failed:${Date.now()}` });
       return fail(res, 502, `Refund processing failed: ${gatewayError.message}`);
     }
   } catch (e) { return fail(res, 500, e.message); }

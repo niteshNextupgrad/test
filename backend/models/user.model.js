@@ -52,6 +52,8 @@ userSchema.methods.addRefreshToken = function (token, expiresInDays = 7) {
 
   this.cleanExpiredTokens();
   this.refreshTokens.push({ token, expiresAt });
+  // Keep only the newest sessions so the array cannot grow without limit.
+  if (this.refreshTokens.length > 10) this.refreshTokens = this.refreshTokens.slice(-10);
   return this.save();
 };
 

@@ -36,9 +36,15 @@ export const errorHandler = (err, req, res, next) => {
     error = { statusCode: 401, message };
   }
 
-  res.status(error.statusCode || 500).json({
+  const statusCode = error.statusCode || 500;
+  // Never leak internal error text to customers in production.
+  const publicMessage = statusCode >= 500 && process.env.NODE_ENV === "production"
+    ? "Something went wrong. Please try again."
+    : error.message || "Server Error";
+
+  res.status(statusCode).json({
     success: false,
-    message: error.message || "Server Error",
+    message: publicMessage,
     ...(process.env.NODE_ENV === "development" && { stack: err.stack })
   });
 };
@@ -46,6 +52,6 @@ export const errorHandler = (err, req, res, next) => {
 // 404 Not Found Handler
 export const notFound = (req, res, next) => {
   const error = new Error(`Not found - ${req.originalUrl}`);
-  res.status(404);
+  error.statusCode = 404;
   next(error);
 };

@@ -23,12 +23,25 @@ import sellerRoutes from './routes/seller.routes.js';
 import contactRoutes from './routes/contact.routes.js';
 import storefrontRoutes from './routes/storefront.routes.js';
 import workflowRoutes from './routes/workflow.routes.js';
+import productEngagementRoutes from './routes/product-engagement.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
+import { expireStaleOnlineOrders } from './controllers/order.controller.js';
 import { auditTrail } from './middleware/audit.middleware.js';
 import { enforceMaintenanceMode } from './middleware/maintenance.middleware.js';
 
 
 const app = express();
+
+// Behind nginx / a load balancer / Render / Railway set TRUST_PROXY=1 so rate limits
+// and logs use the real visitor IP instead of the proxy's IP.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 morgan.token("datetime", () =>
   new Date().toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -85,6 +98,7 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/addresses', addressRoutes);
 app.use('/api/reviews', reviewRoutes);
+app.use('/api/engagement', productEngagementRoutes);
 app.use('/api/coupons', couponRoutes);
 app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/admin', adminRoutes);
@@ -108,6 +122,13 @@ const startServer = async () => {
         app.listen(PORT, () => {
             console.log(`Server is running on port ${PORT}`);
         });
+
+        // Every 10 minutes release stock held by online orders that were never paid.
+        const sweep = () => expireStaleOnlineOrders()
+            .then((count) => { if (count) console.log(`Cancelled ${count} unpaid online order(s)`); })
+            .catch((error) => console.error('Unpaid order cleanup failed:', error.message));
+        setTimeout(sweep, 60 * 1000).unref();
+        setInterval(sweep, 10 * 60 * 1000).unref();
 
     } catch (error) {
         console.error('Failed to start server:', error.message);

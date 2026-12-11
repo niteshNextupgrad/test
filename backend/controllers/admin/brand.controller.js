@@ -1,5 +1,6 @@
 import Brand from "../../models/brand.model.js";
 import Product from "../../models/product.model.js";
+import { escapeRegex } from "../../utils/regex.js";
 
 const send = (res, status, success, message, data = null) => res.status(status).json({ success, message, data });
 const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -16,7 +17,7 @@ export const createBrand = async (req, res) => {
     const name = String(req.body.name || "").trim();
     if (name.length < 2 || name.length > 60) return send(res, 400, false, "Brand name must be between 2 and 60 characters");
     if (req.body.logo && !/^https?:\/\//i.test(req.body.logo)) return send(res, 400, false, "Logo must be a valid HTTP(S) URL");
-    const existing = await Brand.findOne({ name: { $regex: `^${name}$`, $options: "i" } });
+    const existing = await Brand.findOne({ name: { $regex: `^${escapeRegex(name)}$`, $options: "i" } });
     if (existing) return send(res, 409, false, "Brand already exists");
     const brand = await Brand.create({ name, slug: `${slugify(name)}-${Date.now().toString(36)}`, description: String(req.body.description || "").trim(), logo: String(req.body.logo || "").trim(), isActive: req.body.isActive !== false });
     return send(res, 201, true, "Brand created successfully", brand);
@@ -30,7 +31,7 @@ export const updateBrand = async (req, res) => {
     const name = String(req.body.name || "").trim();
     if (name.length < 2 || name.length > 60) return send(res, 400, false, "Brand name must be between 2 and 60 characters");
     if (req.body.logo && !/^https?:\/\//i.test(req.body.logo)) return send(res, 400, false, "Logo must be a valid HTTP(S) URL");
-    const duplicate = await Brand.findOne({ name: { $regex: `^${name}$`, $options: "i" }, _id: { $ne: brand._id } });
+    const duplicate = await Brand.findOne({ name: { $regex: `^${escapeRegex(name)}$`, $options: "i" }, _id: { $ne: brand._id } });
     if (duplicate) return send(res, 409, false, "Brand already exists");
     brand.name = name; brand.slug = slugify(name); brand.description = String(req.body.description || "").trim();
     brand.logo = String(req.body.logo || "").trim(); brand.isActive = req.body.isActive !== false;

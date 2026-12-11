@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import {
   Search,
   SlidersHorizontal,
@@ -20,6 +21,7 @@ import ProductCard from '@/components/ui/ProductCard';
 import { getProductDisplayPricing, getProductDisplayStock } from '@/lib/product-pricing';
 import { getProducts, getCategories, getStorefrontBanners } from '@/services/api';
 import TrackedBanner from '@/components/ui/TrackedBanner';
+import { RecentProductsSection } from '@/components/product/ProductEngagement';
 
 const PAGE_SIZE = 15;
 
@@ -34,6 +36,9 @@ function toCardProduct(product) {
     id: product._id,
     _id: product._id,
     name: product.name,
+    brand: product.brand || '',
+    attributes: product.attributes || {},
+    specifications: product.specifications || [],
     category: product.category?.name || 'Uncategorized',
     price: pricing.price,
     oldPrice: pricing.oldPrice,
@@ -127,6 +132,14 @@ function FilterPanel({
   setMaxPrice,
   rating,
   setRating,
+  brand,
+  setBrand,
+  size,
+  setSize,
+  color,
+  setColor,
+  inStock,
+  setInStock,
   onSale,
   setOnSale,
   activeFilterCount,
@@ -244,6 +257,15 @@ function FilterPanel({
             })}
           </div>
         )}
+      </FilterSection>
+
+      <FilterSection title="Brand, size & colour" defaultOpen={false}>
+        <div className="space-y-3">
+          <label className="block text-xs font-medium text-ink-mute">Brand<input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Search brand" className="field mt-1 w-full" /></label>
+          <label className="block text-xs font-medium text-ink-mute">Size / configuration<input value={size} onChange={(e) => setSize(e.target.value)} placeholder="e.g. M, 128GB" className="field mt-1 w-full" /></label>
+          <label className="block text-xs font-medium text-ink-mute">Colour<input value={color} onChange={(e) => setColor(e.target.value)} placeholder="e.g. Black, Blue" className="field mt-1 w-full" /></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={inStock} onChange={(e) => setInStock(e.target.checked)} /> In-stock products only</label>
+        </div>
       </FilterSection>
 
       {/* Price */}
@@ -408,6 +430,10 @@ function ShopContent() {
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [rating, setRating] = useState('');
+  const [brand, setBrand] = useState('');
+  const [size, setSize] = useState('');
+  const [color, setColor] = useState('');
+  const [inStock, setInStock] = useState(false);
   const [onSale, setOnSale] = useState(false);
   const [sort, setSort] = useState('featured');
 
@@ -430,6 +456,10 @@ function ShopContent() {
     setMinPrice('');
     setMaxPrice('');
     setRating('');
+    setBrand(params.get('brand') || '');
+    setSize(params.get('size') || '');
+    setColor(params.get('color') || '');
+    setInStock(params.get('inStock') === 'true');
     setPage(1);
     setQueryInitialized(true);
   }, [queryString]);
@@ -486,6 +516,10 @@ function ShopContent() {
             minPrice: minPrice !== '' ? minPrice : undefined,
             maxPrice: maxPrice !== '' ? maxPrice : undefined,
             rating: rating || undefined,
+            brand: brand.trim() || undefined,
+            size: size.trim() || undefined,
+            color: color.trim() || undefined,
+            inStock: inStock ? 'true' : undefined,
             onSale: onSale ? 'true' : undefined,
             sort,
           },
@@ -533,6 +567,10 @@ function ShopContent() {
     minPrice,
     maxPrice,
     rating,
+    brand,
+    size,
+    color,
+    inStock,
     onSale,
     sort,
     reloadKey,
@@ -604,10 +642,14 @@ function ShopContent() {
         minPrice,
         maxPrice,
         rating,
+        brand.trim(),
+        size.trim(),
+        color.trim(),
+        inStock ? 'stock' : '',
         onSale ? 'sale' : '',
         search.trim(),
       ].filter(Boolean).length,
-    [selectedCategory, minPrice, maxPrice, rating, onSale, search]
+    [selectedCategory, minPrice, maxPrice, rating, brand, size, color, inStock, onSale, search]
   );
 
   const pageNumbers = useMemo(() => {
@@ -640,6 +682,7 @@ function ShopContent() {
     setMinPrice('');
     setMaxPrice('');
     setRating('');
+    setBrand(''); setSize(''); setColor(''); setInStock(false);
     setOnSale(false);
     setSearch('');
     setSort('featured');
@@ -664,6 +707,10 @@ function ShopContent() {
     setMaxPrice: (value) => changeFilter(setMaxPrice, value),
     rating,
     setRating: (value) => changeFilter(setRating, value),
+    brand, setBrand: (value) => changeFilter(setBrand, value),
+    size, setSize: (value) => changeFilter(setSize, value),
+    color, setColor: (value) => changeFilter(setColor, value),
+    inStock, setInStock: (value) => changeFilter(setInStock, value),
     onSale,
     setOnSale: (value) => changeFilter(setOnSale, value),
     activeFilterCount,
@@ -807,6 +854,8 @@ function ShopContent() {
                     </p>
                   </div>
 
+                  <div className="flex shrink-0 items-center gap-2">
+                  <Link href="/compare" className="inline-flex items-center rounded-full border border-line px-3 py-2.5 text-xs font-semibold text-ink-soft transition hover:border-brand-500 hover:text-brand-700">Compare</Link>
                   {/* Mobile filter trigger */}
                   <button
                     type="button"
@@ -821,6 +870,7 @@ function ShopContent() {
                       </span>
                     )}
                   </button>
+                  </div>
                 </div>
 
                 {/* Search + sort */}
@@ -1022,6 +1072,7 @@ function ShopContent() {
           </section>
         </div>
       </main>
+      <RecentProductsSection />
 
       {/* ---------------- Mobile filter drawer ---------------- */}
       {mobileFiltersOpen && (

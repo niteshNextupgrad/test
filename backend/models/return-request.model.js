@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 const returnRequestSchema = new mongoose.Schema({
   order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: true, index: true },
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-  items: [{ orderItemIndex: { type: Number, min: 0 }, productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true }, name: { type: String, required: true }, variant: { color: String, size: String, material: String }, quantity: { type: Number, required: true, min: 1 }, unitPrice: { type: Number, required: true } }],
+  items: [{ orderItemIndex: { type: Number, min: 0 }, productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true }, name: { type: String, required: true }, variant: { variantId: mongoose.Schema.Types.ObjectId, sku: String, color: String, size: String, material: String, unit: String, value: String }, quantity: { type: Number, required: true, min: 1 }, unitPrice: { type: Number, required: true } }],
   reason: { type: String, enum: ['Damaged', 'Defective', 'Wrong item', 'Not as described', 'Size or fit', 'Other'], required: true },
   description: { type: String, trim: true, maxlength: 2000, default: '' },
   images: [{ type: String }],

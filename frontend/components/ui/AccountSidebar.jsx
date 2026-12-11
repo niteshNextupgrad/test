@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { User, Package, MapPin, LogOut, Heart, Bell } from "lucide-react";
+import { User, Package, MapPin, LogOut, Heart, Bell, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { userLogout } from "@/services/api";
 import useAuth from "@/hooks/useAuth";
@@ -14,6 +14,7 @@ const links = [
   { href: "/profile/addresses", label: "Addresses", icon: MapPin },
   { href: "/profile/wishlist", label: "Wishlist", icon: Heart },
   { href: "/profile/notifications", label: "Notifications", icon: Bell },
+  // { href: "/profile/price-alerts", label: "Price alerts", icon: Tag },
 ];
 
 export default function AccountSidebar({ active }) {

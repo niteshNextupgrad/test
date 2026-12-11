@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import Razorpay from "razorpay";
 import Order from "../models/order.model.js";
 import Cart from "../models/cart.model.js";
 import Product from "../models/product.model.js";
@@ -8,6 +9,7 @@ import StoreSetting from "../models/store-setting.model.js";
 import Campaign from "../models/campaign.model.js";
 import { recordCampaignConversion, reverseCampaignConversion } from "../services/campaign-tracking.service.js";
 import { notifyOrderStatus } from "../services/notification.service.js";
+import { recordInventoryMovement } from "../services/inventory.service.js";
 import { sendResponse } from "./auth.controller.js";
 
 const ADMIN_ROLES = ["admin", "superadmin", "product_manager", "order_manager", "support_staff", "marketing_manager"];
@@ -21,11 +23,14 @@ const restoreStock = async (orderItems) => {
   await Promise.all(orderItems.map((item) => {
     const inc = { stock: Number(item.quantity || 0) };
     if (item.variant?.variantId) inc["variants.$[variant].stock"] = Number(item.quantity || 0);
-    return Product.updateOne(
-      { _id: item.productId },
+    return Product.findOneAndUpdate(
+      { _id: item.productId, ...(item.variant?.variantId ? { "variants._id": item.variant.variantId } : {}) },
       { $inc: inc },
-      item.variant?.variantId ? { arrayFilters: [{ "variant._id": item.variant.variantId }] } : {}
-    );
+      { new: true, ...(item.variant?.variantId ? { arrayFilters: [{ "variant._id": item.variant.variantId }] } : {}) }
+    ).then(async (updated) => {
+      if (updated) await recordInventoryMovement({ productId: item.productId, variantId: item.variant?.variantId || null, sku: item.variant?.sku || '', movementType: 'ORDER_RELEASED', quantityDelta: Number(item.quantity || 0), previousStock: Number(updated.stock || 0) - Number(item.quantity || 0), newStock: Number(updated.stock || 0), note: 'Reserved stock released after order cancellation', reference: 'order-cancellation' });
+      return updated;
+    });
   }));
 };
 
@@ -169,6 +174,7 @@ export const createOrder = async (req, res) => {
         { new: true }
       );
       if (!updated) throw new Error(`Insufficient stock for ${item.name}`);
+      await recordInventoryMovement({ productId: item.productId, variantId: selectedVariantId || null, sku: item.variant?.sku || '', movementType: 'ORDER_RESERVED', quantityDelta: -Number(item.quantity), previousStock: Number(updated.stock || 0) + Number(item.quantity), newStock: Number(updated.stock || 0), note: 'Stock reserved at checkout' });
       stockUpdates.push({ productId: item.productId, quantity: item.quantity, variant: item.variant });
     }
 
@@ -248,6 +254,7 @@ export const updateOrderStatus = async (req, res) => {
       return sendResponse(res, 200, true, "Order cancelled successfully", result.order);
     }
     if (order.orderStatus === "CANCELLED") return sendResponse(res, 400, false, "A cancelled order cannot be reopened");
+    if (order.paymentMethod === "ONLINE" && !order.isPaid) return sendResponse(res, 400, false, "Online payment is not confirmed for this order yet");
     if (statusRank(orderStatus) < statusRank(order.orderStatus)) return sendResponse(res, 400, false, "Order status cannot move backwards");
     const now = new Date();
     order.orderStatus = orderStatus;
@@ -267,4 +274,39 @@ export const getMyOrders = async (req, res) => {
     const orders = await Order.find({ user: req.user.id }).sort({ createdAt: -1 });
     return sendResponse(res, 200, true, "My orders fetched successfully", orders);
   } catch (error) { return sendResponse(res, 500, false, error.message); }
+};
+
+/**
+ * Cancels online-payment orders that were never paid (customer closed the browser, lost
+ * internet, ...) so their reserved stock and coupon go back to the shop.
+ * An order is cancelled ONLY when Razorpay confirms there is no captured/authorized payment
+ * for it; if Razorpay cannot be asked, the order is left alone and retried on the next run.
+ */
+export const expireStaleOnlineOrders = async ({ olderThanMinutes = 30 } = {}) => {
+  const cutoff = new Date(Date.now() - olderThanMinutes * 60 * 1000);
+  const stale = await Order.find({ paymentMethod: "ONLINE", isPaid: false, orderStatus: "PENDING", createdAt: { $lt: cutoff } }).limit(50);
+  let cancelled = 0;
+  for (const order of stale) {
+    try {
+      const payments = await Payment.find({ orderId: order._id, gatewayOrderId: { $exists: true, $ne: null } });
+      if (payments.length) {
+        if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) continue;
+        const razor = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
+        let paidSomewhere = false;
+        for (const payment of payments) {
+          const result = await razor.orders.fetchPayments(payment.gatewayOrderId);
+          if ((result?.items || []).some((item) => ["captured", "authorized"].includes(item.status))) { paidSomewhere = true; break; }
+        }
+        if (paidSomewhere) continue;
+      }
+      const previousStatus = order.orderStatus;
+      const result = await cancelOrderRecord(order);
+      if (result.error) continue;
+      cancelled += 1;
+      await notifyOrderStatus(result.order, "CANCELLED", previousStatus, "store");
+    } catch (error) {
+      console.error("Stale order cleanup failed for", String(order._id), error.message);
+    }
+  }
+  return cancelled;
 };

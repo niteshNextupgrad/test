@@ -152,7 +152,9 @@ export default function CustomerOrderDetailsPage() {
 
   const timeline = order?.statusTimeline?.length ? order.statusTimeline : (order ? fallbackTimes(order) : []);
   const canCancel = order && !['CANCELLED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(order.orderStatus) && !order.isPaid;
-  const isDelivered = order?.orderStatus === 'DELIVERED';
+  const normalizedOrderStatus = String(order?.orderStatus || '').trim().toUpperCase();
+  // Support both current orders and older records that only stored isDelivered/deliveredAt.
+  const isDelivered = Boolean(order && normalizedOrderStatus !== 'CANCELLED' && !order.isCancelled && (normalizedOrderStatus === 'DELIVERED' || order.isDelivered === true || order.deliveredAt));
 
   return <>
     <PageHeader title="Order details" crumbs={[{ label: 'Account', href: '/profile' }, { label: 'My orders', href: '/profile/orders' }, { label: 'Details' }]} />
@@ -171,7 +173,7 @@ export default function CustomerOrderDetailsPage() {
               <div className="mt-6">{timeline.length ? <ol className="space-y-0">{timeline.map((entry, index) => { const Icon = statusIcon[entry.status] || CheckCircle2; return <li key={`${entry.status}-${entry.changedAt || index}`} className="relative flex gap-4 pb-6 last:pb-0"><div className="relative flex w-9 shrink-0 justify-center"><span className={`z-10 grid h-9 w-9 place-items-center rounded-full ${entry.status === 'CANCELLED' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}><Icon size={17} /></span>{index < timeline.length - 1 && <span className="absolute top-9 h-full w-px bg-line" />}</div><div className="min-w-0 flex-1 pt-1"><p className="text-sm font-semibold">{labels[entry.status] || entry.status}</p><p className="mt-1 text-xs text-ink-mute">{dateTime(entry.changedAt)}</p>{entry.note && <p className="mt-1 text-xs leading-5 text-ink-soft">{entry.note}</p>}</div></li>; })}</ol> : <p className="text-sm text-ink-mute">Tracking updates will appear here once your order is processed.</p>}</div>
             </section>
 
-            <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-6">
+            <section id="review-products" className="rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-6">
               <h2 className="text-lg font-semibold">Items in this order</h2>
               <div className="mt-4 divide-y divide-line">
                 {(order.orderItems || []).map((item, index) => {

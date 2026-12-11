@@ -1,7 +1,7 @@
 import express from "express";
 import { protect, sellerOrAdmin } from "../middleware/auth.middleware.js";
 import { getSellerDashboard } from "../controllers/seller/dashboard.controller.js";
-import { getSellerProducts, assertOwnProduct, deleteSellerProduct, getSellerOrders, updateSellerOrderStatus } from "../controllers/seller/seller.controller.js";
+import { getSellerProducts, assertOwnProduct, deleteSellerProduct, getSellerOrders, updateSellerOrderStatus, getSellerReviews, replyToSellerReview, reportSellerReview, restoreSellerProduct } from "../controllers/seller/seller.controller.js";
 import { createProduct, updateProduct, importProductsCsv } from "../controllers/admin/product.controller.js";
 import upload from "../middleware/upload.middleware.js";
 import cloudinary from "../config/cloudinary.js";
@@ -24,7 +24,11 @@ router.post("/products/upload",upload.array("images",10),async(req,res)=>{
 });
 router.post("/products",createProduct);
 router.put("/products/:id",assertOwnProduct,updateProduct);
+router.patch("/products/:id/restore",assertOwnProduct,restoreSellerProduct);
 router.delete("/products/:id",assertOwnProduct,deleteSellerProduct);
+router.get("/reviews",getSellerReviews);
+router.post("/reviews/:reviewId/reply",replyToSellerReview);
+router.post("/reviews/:reviewId/report",reportSellerReview);
 router.get("/orders",getSellerOrders);
 router.patch("/orders/:id/status",updateSellerOrderStatus);
 export default router;

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Category from "../../models/category.model.js";
 import Product from "../../models/product.model.js";
+import { escapeRegex } from "../../utils/regex.js";
 
 const response = (res, status, success, message, data = null) => res.status(status).json({ success, message, data });
 const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -47,7 +48,7 @@ export const updateCategory = async (req, res) => {
         ancestor = await Category.findById(ancestor.parent).select("parent");
       }
     }
-    const duplicate = await Category.findOne({ name: { $regex: `^${name}$`, $options: "i" }, _id: { $ne: category._id } });
+    const duplicate = await Category.findOne({ name: { $regex: `^${escapeRegex(name)}$`, $options: "i" }, _id: { $ne: category._id } });
     if (duplicate) return response(res, 409, false, "Category name already exists");
     category.name = name; category.slug = slugify(name); category.parent = parent?._id || null;
     category.description = String(req.body.description || "").trim(); category.image = String(req.body.image || "").trim(); category.isActive = req.body.isActive !== false;

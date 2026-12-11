@@ -36,7 +36,7 @@ export default function ReviewsPage() {
     try {
       const response = await getAdminReviews();
       if (!response?.success) throw new Error(response?.message || 'Unable to load reviews');
-      setReviews((response.data || []).map((item) => ({ ...item, id: item._id, customer: item.user?.name || 'Customer', email: item.user?.email || '', product: item.product?.name || 'Product unavailable', status: ({ APPROVED: 'Approved', REJECTED: 'Rejected', PENDING: 'Pending' })[item.moderationStatus] || 'Pending', date: item.createdAt, helpful: 0 })));
+      setReviews((response.data || []).map((item) => ({ ...item, id: item._id, customer: item.user?.name || 'Customer', email: item.user?.email || '', product: item.product?.name || 'Product unavailable', sellerReport: item.sellerReport || '', status: ({ APPROVED: 'Approved', REJECTED: 'Rejected', PENDING: 'Pending' })[item.moderationStatus] || 'Pending', date: item.createdAt, helpful: 0 })));
     } catch (error) { toast.error(error?.response?.data?.message || error.message || 'Unable to load reviews'); }
     finally { setLoading(false); }
   };
@@ -168,6 +168,7 @@ export default function ReviewsPage() {
           { key: 'product', label: 'Product' },
           { key: 'title', label: 'Review', value: (item) => `${item.title || ''} ${item.comment || ''}`, render: (item) => <div className="min-w-[180px]"><p className="font-semibold text-slate-900">{item.title || 'No title'}</p><p className="mt-1 max-w-[240px] truncate text-xs text-slate-500">{item.comment || 'No comment'}</p></div> },
           { key: 'rating', label: 'Rating', value: (item) => Number(item.rating || 0), render: (item) => <span className="inline-flex items-center gap-1 font-semibold text-slate-700"><Star size={14} className="fill-amber-400 text-amber-400" />{Number(item.rating || 0).toFixed(1)}</span> },
+          { key: 'sellerReport', label: 'Seller report', value: (item) => item.sellerReport || '', render: (item) => item.sellerReport ? <span className="text-xs font-medium text-rose-700">Reported: {item.sellerReport}</span> : <span className="text-xs text-slate-400">—</span> },
           { key: 'status', label: 'Status', render: (item) => <StatusBadge status={item.status} /> },
           { key: 'date', label: 'Submitted', value: (item) => item.date ? new Date(item.date).getTime() : 0, render: (item) => item.date ? new Date(item.date).toLocaleDateString('en-IN') : '—' },
           { key: 'actions', label: 'Actions', sortable: false, searchable: false, render: (item) => <button onClick={() => setSelectedReview(item)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Eye size={14}/>View</button> },
@@ -231,6 +232,8 @@ export default function ReviewsPage() {
                   <RatingStars rating={selectedReview.rating} />
                 </div>
               </div>
+
+              {selectedReview.sellerReport && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3"><p className="text-xs font-bold text-rose-700">Seller reported this review</p><p className="mt-1 text-sm text-rose-900">{selectedReview.sellerReport}</p></div>}
 
               <div>
                 <p className="text-xs text-gray-500">Review Title</p>

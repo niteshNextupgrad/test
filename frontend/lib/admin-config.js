@@ -93,6 +93,7 @@ export const ADMIN_NAVIGATION = [
                 icon: 'MessageSquare',
                 permission: 'reviews',
             },
+            { label: 'Product Q&A', href: '/admin/questions', icon: 'MessageSquare', permission: 'reviews' },
         ],
     },
     {

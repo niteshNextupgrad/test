@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import Product from "../models/product.model.js";
 import Category from "../models/category.model.js";
+import Cart from "../models/cart.model.js";
+import Wishlist from "../models/wishlist.model.js";
 import { sendResponse } from "./auth.controller.js";
 
 const ADMIN_ROLES = ["admin", "superadmin", "product_manager", "order_manager", "support_staff", "marketing_manager"];
@@ -95,6 +97,9 @@ export const getProducts = async (req, res) => {
       limit = 12,
       category = "",
       brand = "",
+      size = "",
+      color = "",
+      inStock = "",
       minPrice = "",
       maxPrice = "",
       search = "",
@@ -132,6 +137,11 @@ export const getProducts = async (req, res) => {
         $options: "i",
       };
     }
+
+    // VARIANT AND AVAILABILITY FILTERS
+    if (String(size).trim()) query.variants = { ...(query.variants || {}), $elemMatch: { size: { $regex: escapeRegex(String(size).trim()), $options: "i" }, stock: { $gt: 0 } } };
+    if (String(color).trim()) query.variants = { ...(query.variants || {}), $elemMatch: { ...(query.variants?.$elemMatch || {}), color: { $regex: escapeRegex(String(color).trim()), $options: "i" }, stock: { $gt: 0 } } };
+    if (String(inStock) === "true") query.$and = [...(query.$and || []), { $or: [{ variants: { $elemMatch: { stock: { $gt: 0 } } } }, { variants: { $size: 0 }, stock: { $gt: 0 } }] }];
 
     // SEARCH FILTER
     const searchTerm = String(search).trim();

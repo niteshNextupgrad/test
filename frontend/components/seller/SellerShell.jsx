@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
-import {LayoutDashboard,Package,ShoppingBag,LogOut,Store} from 'lucide-react';
+import {LayoutDashboard,Package,ShoppingBag,Star,LogOut,Store,MessageCircle} from 'lucide-react';
 import useAuth from '@/hooks/useAuth';
 import {userLogout,getprofileData} from '@/services/api';
 import {toast} from 'sonner';
@@ -24,7 +24,7 @@ export default function SellerShell({children}){
  },[isHydrated,user?._id,router,setUser]);
  const leave=async()=>{try{await userLogout();}catch{}logout();router.replace('/login');};
  if(!isHydrated||!verified||!user||(!(normalizeRole(user.role)==='seller'||ADMIN_ROLES.includes(normalizeRole(user.role)))))return <div className="grid min-h-screen place-items-center text-sm text-gray-500">Checking seller access…</div>;
- const nav=[['Overview','/seller',LayoutDashboard],['Products','/seller/products',Package],['Orders','/seller/orders',ShoppingBag]];
+ const nav=[['Overview','/seller',LayoutDashboard],['Products','/seller/products',Package],['Orders','/seller/orders',ShoppingBag],['Reviews','/seller/reviews',Star],['Questions','/seller/questions',MessageCircle]];
  return <div className="min-h-screen bg-[#f5f7f6] lg:flex">
   <aside className="bg-[#17231f] text-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0">
    <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500"><Store size={19}/></span><div><p className="font-bold">MyStore</p><p className="text-[10px] uppercase tracking-widest text-emerald-300">Seller centre</p></div></div>

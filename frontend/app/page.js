@@ -18,6 +18,7 @@ import {
 import ProductCard from '@/components/ui/ProductCard';
 import { getProductDisplayPricing, getProductDisplayStock } from '@/lib/product-pricing';
 import TrackedBanner from '@/components/ui/TrackedBanner';
+import { RecentProductsSection } from '@/components/product/ProductEngagement';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -668,7 +669,8 @@ export default async function HomePage() {
 
         </div>
       </section>
-
+      {/* ================= RECENTLY VIEWED PRODUCTS ================= */}
+      <RecentProductsSection />
       {/* ================= FINAL SHOP CTA ================= */}
       <section className="py-16 md:py-20">
         <div className="container-x">

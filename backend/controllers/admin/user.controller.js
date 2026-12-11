@@ -1,6 +1,7 @@
 import User from "../../models/user.model.js";
 import Order from "../../models/order.model.js";
 import Address from "../../models/address.model.js";
+import { escapeRegex } from "../../utils/regex.js";
 
 const ADMIN_ROLES = ["admin", "superadmin", "product_manager", "order_manager", "support_staff", "marketing_manager"];
 const send = (res, status, success, message, data = null) => res.status(status).json({ success, message, data });
@@ -10,9 +11,9 @@ export const getUsers = async (req, res) => {
     const { search = "", role = "", page = 1, limit = 20 } = req.query;
     const filter = {};
     if (role) filter.role = role;
-    if (search.trim()) filter.$or = [
-      { name: { $regex: search.trim(), $options: "i" } },
-      { email: { $regex: search.trim(), $options: "i" } },
+    if (String(search).trim()) filter.$or = [
+      { name: { $regex: escapeRegex(search), $options: "i" } },
+      { email: { $regex: escapeRegex(search), $options: "i" } },
     ];
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
@@ -80,10 +81,10 @@ export const getCustomers = async (req, res) => {
   try {
     const { search = "", page = 1, limit = 100 } = req.query;
     const filter = { role: "customer" };
-    if (search.trim()) filter.$or = [
-      { name: { $regex: search.trim(), $options: "i" } },
-      { email: { $regex: search.trim(), $options: "i" } },
-      { mobile: { $regex: search.trim(), $options: "i" } },
+    if (String(search).trim()) filter.$or = [
+      { name: { $regex: escapeRegex(search), $options: "i" } },
+      { email: { $regex: escapeRegex(search), $options: "i" } },
+      { mobile: { $regex: escapeRegex(search), $options: "i" } },
     ];
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.min(100, Math.max(1, Number(limit) || 100));
@@ -129,7 +130,7 @@ export const getCustomerSupportDetails = async (req, res) => {
       (await import("../../models/refund.model.js")).default.find({ user: customer._id }).populate("order", "totalPrice orderStatus").sort({ createdAt: -1 }).lean(),
       (await import("../../models/review.model.js")).default.find({ user: customer._id }).sort({ createdAt: -1 }).limit(50).lean(),
     ]);
-    return send(res, 200, true, "Customer support profile loaded", { customer, orders, addresses, returns, refunds, reviews, summary: { orderCount: orders.length, totalSpent: orders.filter(o => o.orderStatus !== "CANCELLED").reduce((sum, o) => sum + Number(o.totalPrice || 0), 0) } });
+    return send(res, 200, true, "Customer support profile loaded", { customer, orders, addresses, returns, refunds, reviews, summary: { orderCount: orders.length, totalSpent: orders.filter(o => o.isPaid === true && o.orderStatus !== "CANCELLED").reduce((sum, o) => sum + Number(o.totalPrice || 0), 0) } });
   } catch (error) { return send(res, 400, false, error.message || "Unable to load customer details"); }
 };
 

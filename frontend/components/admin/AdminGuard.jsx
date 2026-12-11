@@ -36,6 +36,7 @@ const ROUTE_PERMISSIONS = [
     ['/admin/roles', 'roles'],
     ['/admin/settings', 'settings'],
     ['/admin/activity-logs', 'activity_logs'],
+    ['/admin/questions', 'questions'],
 ];
 
 const getRequiredPermission = (pathname) => {

@@ -9,7 +9,11 @@ const reviewSchema = new mongoose.Schema({
   title: String,
   comment: { type: String, required: true },
   isReviewed: { type: Boolean, default: true },
-  moderationStatus: { type: String, enum: ["PENDING", "APPROVED", "REJECTED"], default: "PENDING" }
+  moderationStatus: { type: String, enum: ["PENDING", "APPROVED", "REJECTED"], default: "PENDING" },
+  sellerReply: { type: String, trim: true, maxlength: 1000, default: "" },
+  sellerReplyAt: { type: Date, default: null },
+  sellerReport: { type: String, trim: true, maxlength: 1000, default: "" },
+  sellerReportedAt: { type: Date, default: null }
 }, { timestamps: true });
 
 reviewSchema.index({ product: 1, user: 1 }, { unique: true });

@@ -1,6 +1,12 @@
 import mongoose from "mongoose";
 import Product from "../../models/product.model.js";
 import Category from "../../models/category.model.js";
+import Cart from "../../models/cart.model.js";
+import Wishlist from "../../models/wishlist.model.js";
+import { notifyPriceDropSubscribers } from "../product-engagement.controller.js";
+import { recordInventoryMovement } from "../../services/inventory.service.js";
+import { getEffectiveProductPrice } from "../../utils/product-pricing.js";
+import { escapeRegex } from "../../utils/regex.js";
 
 const slugify = (value) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const send = (res, status, success, message, data = null) => res.status(status).json({ success, message, data });
@@ -69,10 +75,10 @@ export const getProducts = async (req, res) => {
     if (category && mongoose.isValidObjectId(category)) filter.category = category;
     if (status === "active") filter.isActive = true;
     if (status === "inactive") filter.isActive = false;
-    if (search.trim()) filter.$or = [
-      { name: { $regex: search.trim(), $options: "i" } },
-      { brand: { $regex: search.trim(), $options: "i" } },
-      { slug: { $regex: search.trim(), $options: "i" } },
+    if (String(search).trim()) filter.$or = [
+      { name: { $regex: escapeRegex(search), $options: "i" } },
+      { brand: { $regex: escapeRegex(search), $options: "i" } },
+      { slug: { $regex: escapeRegex(search), $options: "i" } },
     ];
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.min(100, Math.max(1, Number(limit) || 100));
@@ -136,6 +142,8 @@ export const updateProduct = async (req, res) => {
     if (!category) return send(res, 400, false, "Selected category does not exist");
     const skus = (req.body.variants || []).map((variant) => String(variant.sku || "").trim()).filter(Boolean);
     if (skus.length && await Product.exists({ "variants.sku": { $in: skus }, _id: { $ne: product._id } })) return send(res, 409, false, "One or more variant SKUs already exist");
+    const oldEffectivePrice = getEffectiveProductPrice(product);
+    const previousStockTotal = Number(product.stock || 0);
     product.name = req.body.name.trim();
     product.slug = await makeUniqueSlug(req.body.name, product._id);
     product.description = req.body.description.trim();
@@ -167,6 +175,13 @@ export const updateProduct = async (req, res) => {
     product.isActive = req.body.isActive !== false;
     product.tags = Array.isArray(req.body.tags) ? req.body.tags : [];
     await product.save();
+    if (Number(product.stock || 0) !== previousStockTotal) {
+      await recordInventoryMovement({ productId: product._id, movementType: "ADJUSTMENT", quantityDelta: Number(product.stock || 0) - previousStockTotal, previousStock: previousStockTotal, newStock: Number(product.stock || 0), note: "Stock changed while editing product or variants", actor: req.user.id });
+    }
+    const newEffectivePrice = getEffectiveProductPrice(product);
+    if (newEffectivePrice < oldEffectivePrice) {
+      await notifyPriceDropSubscribers(product, oldEffectivePrice, newEffectivePrice).catch((error) => console.error("Price alert notification failed:", error.message));
+    }
     await product.populate("category", "name");
     return send(res, 200, true, "Product updated successfully", product);
   } catch (error) {
@@ -177,9 +192,18 @@ export const updateProduct = async (req, res) => {
 
 export const deleteProduct = async (req, res) => {
   try {
-    const product = await Product.findByIdAndDelete(req.params.id);
+    // Archive instead of hard-deleting: historical orders, reviews and support records
+    // keep their product snapshot and remain auditable.
+    const product = await Product.findById(req.params.id);
     if (!product) return send(res, 404, false, "Product not found");
-    return send(res, 200, true, "Product deleted successfully");
+    product.isActive = false;
+    product.isAvailable = false;
+    await product.save();
+    await Promise.all([
+      Cart.updateMany({ status: "active", "items.productId": product._id }, { $pull: { items: { productId: product._id } } }),
+      Wishlist.updateMany({ "items.productId": product._id }, { $pull: { items: { productId: product._id } } }),
+    ]);
+    return send(res, 200, true, "Product archived and removed from active carts and wishlists", { _id: product._id, isActive: false, isAvailable: false });
   } catch (error) { return send(res, 500, false, error.message); }
 };
 
@@ -191,8 +215,10 @@ export const updateProductStock = async (req, res) => {
     const product = await Product.findById(req.params.id);
     if (!product) return send(res, 404, false, "Product not found");
     if (product.variants?.length) return send(res, 400, false, "This product has option-level stock. Update quantities for each variant in Product Management.");
+    const previousStock = Number(product.stock || 0);
     product.stock = stock;
     await product.save();
+    await recordInventoryMovement({ productId: product._id, movementType: "ADJUSTMENT", quantityDelta: stock - previousStock, previousStock, newStock: stock, note: "Manual stock adjustment", actor: req.user.id });
     return send(res, 200, true, "Stock updated successfully", { _id: product._id, stock: product.stock });
   } catch (error) { return send(res, 500, false, error.message); }
 };

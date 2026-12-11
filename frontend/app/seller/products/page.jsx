@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, RefreshCw, Trash2, UploadCloud, X, Package, Pencil, ImagePlus } from 'lucide-react';
 import ProductVariantManager from '@/components/admin/ProductVariantManager';
 import { toast } from 'sonner';
 import {
   getSellerProducts, createSellerProduct, updateSellerProduct,
-  deleteSellerProduct, uploadSellerImages, getCategories, importSellerProductsCsv,
+  deleteSellerProduct, restoreSellerProduct, uploadSellerImages, getCategories, importSellerProductsCsv,
 } from '@/services/api';
 
 const emptyForm = () => ({ name: '', description: '', brand: '', category: '', price: '', discountedPrice: '', stock: 0, isActive: true });
@@ -24,6 +24,14 @@ const suggestedFields = (name = '') => {
 
 export default function SellerProducts() {
   const [items, setItems] = useState([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [stockFilter, setStockFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [pagination, setPagination] = useState({ total: 0, pages: 1 });
+  const visibleItems = items;
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -40,21 +48,22 @@ export default function SellerProducts() {
 
   const categoryName = categories.find((category) => String(category._id) === String(form.category))?.name || '';
   const suggestions = suggestedFields(categoryName);
-  const totalItems = useMemo(() => items.length, [items]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [productResponse, categoryResponse] = await Promise.all([getSellerProducts(), getCategories()]);
+      const [productResponse, categoryResponse] = await Promise.all([getSellerProducts({page,limit:pageSize,q:search,status:statusFilter,stock:stockFilter,category:categoryFilter}), getCategories()]);
       if (!productResponse?.success) throw new Error(productResponse?.message || 'Could not load seller products');
       setItems(Array.isArray(productResponse.data) ? productResponse.data : []);
+      setPagination(productResponse.pagination || { total: (productResponse.data || []).length, pages: 1 });
       setCategories(Array.isArray(categoryResponse?.data) ? categoryResponse.data : []);
     } catch (error) {
       toast.error(error?.response?.data?.message || error.message || 'Unable to load products');
     } finally { setLoading(false); }
-  };
+  }, [page, search, statusFilter, stockFilter, categoryFilter]);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { setPage(1); }, [search, statusFilter, stockFilter, categoryFilter]);
+  useEffect(() => { const timer = setTimeout(() => { load(); }, 250); return () => clearTimeout(timer); }, [load]);
 
   const importCsv = async (event) => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; if (!file.name.toLowerCase().endsWith('.csv')) return toast.error('Please choose a CSV file'); setImportingCsv(true); try { const result = await importSellerProductsCsv(await file.text()); const count = result.data?.created?.length || 0; toast.success(`Imported ${count} product(s)`); if (result.data?.errors?.length) toast.warning(`${result.data.errors.length} row(s) could not be imported; review the row errors returned by the API.`); await load(); } catch (error) { toast.error(error?.response?.data?.message || error.message || 'CSV import failed'); } finally { setImportingCsv(false); } };
 
@@ -126,6 +135,8 @@ export default function SellerProducts() {
       stock: Number(variant.stock || 0),
       images: variant.images || [],
     }));
+
+    
     const cleanAttributes = attributes.filter((attribute) => attribute.key.trim() && attribute.value.trim());
     const payload = {
       ...form,
@@ -148,6 +159,8 @@ export default function SellerProducts() {
     finally { setSaving(false); }
   };
 
+  const restore = async (product) => { try { await restoreSellerProduct(product._id); toast.success('Product restored'); await load(); } catch (error) { toast.error(error?.response?.data?.message || 'Could not restore product'); } };
+
   const remove = async (product) => {
     if (!window.confirm(`Remove ${product.name}?`)) return;
     try {
@@ -164,17 +177,20 @@ export default function SellerProducts() {
         <div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Catalogue</p><h1 className="mt-1 text-3xl font-bold text-gray-900">My products</h1><p className="mt-1 text-sm text-gray-500">Manage your listings, photos, sellable options and stock.</p></div>
         <div className="flex flex-wrap gap-2"><input ref={csvInput} type="file" accept=".csv,text/csv" hidden onChange={importCsv}/><button onClick={() => csvInput.current?.click()} disabled={importingCsv} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm">{importingCsv ? 'Importing...' : 'Import CSV'}</button><button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm disabled:opacity-50"><RefreshCw size={16} className={loading ? 'animate-spin' : ''}/>Refresh</button><button onClick={() => start()} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"><Plus size={17}/>Add product</button></div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3"><Stat label="My listings" value={totalItems}/><Stat label="Active listings" value={items.filter((item) => item.isActive).length}/><Stat label="Units in stock" value={items.reduce((sum, item) => sum + Number(item.stock || 0), 0)}/></div>
+      <div className="grid gap-4 sm:grid-cols-3"><Stat label="My listings" value={pagination.total}/><Stat label="Active on this page" value={items.filter((item) => item.isActive).length}/><Stat label="Units on this page" value={items.reduce((sum, item) => sum + Number(item.stock || 0), 0)}/></div>
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+        <div className="border-b border-gray-100 p-4 space-y-3"><input value={search} onChange={e => {setSearch(e.target.value);setPage(1);}} placeholder="Search products, brand or SKU…" className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-emerald-500"/><div className="grid gap-2 sm:grid-cols-3"><select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)} className="rounded-xl border border-gray-200 px-3 py-2 text-sm"><option value="">All categories</option>{categories.map(c=><option key={c._id} value={c._id}>{c.name}</option>)}</select><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)} className="rounded-xl border border-gray-200 px-3 py-2 text-sm"><option value="">All listing statuses</option><option value="active">Active</option><option value="inactive">Archived / inactive</option></select><select value={stockFilter} onChange={e=>setStockFilter(e.target.value)} className="rounded-xl border border-gray-200 px-3 py-2 text-sm"><option value="">All stock levels</option><option value="available">In stock</option><option value="low">Low stock (1–5)</option><option value="out">Out of stock</option></select></div><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-gray-500">Showing {visibleItems.length} of {pagination.total} matching products.</p><label className="text-xs text-gray-500">Rows <select value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setPage(1);}} className="ml-2 rounded-lg border px-2 py-1"><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option><option value={100}>100</option></select></label></div></div>
         <div className="hidden grid-cols-[minmax(0,1fr)_120px_90px_120px] gap-3 border-b bg-gray-50 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 md:grid"><span>Product</span><span>Price</span><span>Stock</span><span>Actions</span></div>
-        {loading ? <p className="p-10 text-center text-sm text-gray-500">Loading products…</p> : items.length ? items.map((product) => (
+        {loading ? <p className="p-10 text-center text-sm text-gray-500">Loading products…</p> : visibleItems.length ? visibleItems.map((product) => (
           <div key={product._id} className="grid gap-3 border-b p-4 last:border-0 md:grid-cols-[minmax(0,1fr)_120px_90px_120px] md:items-center md:px-5">
             <div className="flex min-w-0 items-center gap-3"><img src={product.images?.[0] || '/file.svg'} alt={product.name} className="h-14 w-14 shrink-0 rounded-xl object-cover"/><div className="min-w-0"><p className="truncate text-sm font-semibold text-gray-900">{product.name}</p><p className="mt-1 truncate text-xs text-gray-500">{product.category?.name || 'Uncategorised'} · {product.variants?.length || 0} options · {product.images?.length || 0} photos</p></div></div>
             <p className="text-sm font-semibold text-gray-800">{money(product.discountedPrice || product.price)}</p><p className="text-sm text-gray-600">{Number(product.stock || 0)} units</p>
-            <div className="flex gap-2"><button onClick={() => start(product)} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"><Pencil size={13}/>Edit</button><button onClick={() => remove(product)} aria-label={`Delete ${product.name}`} className="rounded-lg border border-rose-100 px-3 py-2 text-rose-600 hover:bg-rose-50"><Trash2 size={14}/></button></div>
+            <div className="flex gap-2">{product.isActive===false?<button onClick={()=>restore(product)} className="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700">Restore</button>:<><button onClick={() => start(product)} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"><Pencil size={13}/>Edit</button><button onClick={() => remove(product)} aria-label={`Archive ${product.name}`} className="rounded-lg border border-rose-100 px-3 py-2 text-rose-600 hover:bg-rose-50"><Trash2 size={14}/></button></>}</div>
           </div>
         )) : <div className="p-12 text-center"><Package className="mx-auto text-gray-300" size={34}/><p className="mt-3 font-semibold text-gray-800">No products yet</p><p className="mt-1 text-sm text-gray-500">Add your first product to start selling.</p></div>}
       </div>
+
+      {pagination.pages > 1 && <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-3"><p className="text-xs text-gray-500">Page {page} of {pagination.pages}</p><div className="flex gap-2"><button disabled={page===1} onClick={()=>setPage(v=>Math.max(1,v-1))} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Previous</button><button disabled={page>=pagination.pages} onClick={()=>setPage(v=>Math.min(pagination.pages,v+1))} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Next</button></div></div>}
 
       {open && <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-3">
         <form onSubmit={save} className="max-h-[94vh] w-full max-w-4xl space-y-5 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">

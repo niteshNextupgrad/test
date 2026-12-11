@@ -39,7 +39,8 @@ export default function OrderHistoryPage() {
       <div className="min-w-0 flex-grow space-y-6">
         {loading ? <div className="card p-10 text-center text-sm text-ink-soft">Loading your orders...</div> : error ? <div className="card flex flex-col items-center gap-4 p-10 text-center"><p className="text-sm text-red-600">{error}</p><button onClick={loadOrders} className="btn-outline"><RefreshCw className="h-4 w-4"/>Try again</button></div> : orders.length === 0 ? <div className="card p-12 text-center"><ShoppingBag className="mx-auto h-10 w-10 text-ink-mute"/><h2 className="mt-4 text-xl font-semibold">No orders yet</h2><p className="mt-2 text-sm text-ink-soft">Your completed purchases will appear here.</p><Link href="/shop" className="btn-primary mt-6">Start shopping</Link></div> : orders.map((order) => {
           const items = order.orderItems || [];
-          const status = order.orderStatus || 'PENDING';
+          const status = String(order.orderStatus || 'PENDING').toUpperCase();
+          const isDelivered = status !== 'CANCELLED' && !order.isCancelled && (status === 'DELIVERED' || order.isDelivered === true || Boolean(order.deliveredAt));
           return <article key={order._id} className="card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-sand/50 px-5 py-4 sm:px-6">
               <div><p className="text-xs text-ink-mute">Order number</p><p className="font-semibold">#{String(order._id).slice(-8).toUpperCase()}</p></div>
@@ -51,7 +52,10 @@ export default function OrderHistoryPage() {
               <div className="flex min-w-0 items-center gap-4"><div className="flex -space-x-4">{items.slice(0, 4).map((item, index) => <div key={`${item.productId}-${index}`} className="h-16 w-14 overflow-hidden rounded-xl ring-2 ring-white"><ProductImage product={{ image: item.variant?.images?.[0] || item.image, name: item.name, tone: 'from-[#e9e4dc] to-[#c8c0b3]' }} iconSize="w-6 h-6"/></div>)}</div>
                 <div className="min-w-0"><h3 className="font-semibold">{items[0]?.name || 'Order items'}{items.length > 1 ? ` + ${items.length - 1} more` : ''}</h3><p className="mt-1 text-sm text-ink-mute">{items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)} item(s) · {order.paymentMethod === 'ONLINE' ? (order.isPaid ? 'Paid online' : 'Online payment pending') : 'Cash on delivery'}</p></div>
               </div>
-              <Link href={`/profile/orders/${order._id}`} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-600 hover:underline">View details <ChevronRight className="h-4 w-4"/></Link>
+              <div className="flex shrink-0 flex-wrap items-center gap-4">
+                {isDelivered && <Link href={`/profile/orders/${order._id}#review-products`} className="text-sm font-semibold text-brand-700 hover:underline">Rate &amp; review</Link>}
+                <Link href={`/profile/orders/${order._id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline">View details <ChevronRight className="h-4 w-4"/></Link>
+              </div>
             </div>
           </article>;
         })}

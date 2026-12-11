@@ -1,5 +1,7 @@
 "use client"
+import { useState } from 'react';
 import Link from 'next/link';
+import { Eye, EyeOff } from 'lucide-react';
 import AuthShell from '@/components/ui/AuthShell';
 import SocialButtons from '@/components/ui/SocialButtons';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -14,6 +16,7 @@ import { ADMIN_ROLES, normalizeRole } from '@/lib/admin-config';
 export default function LoginPage() {
   const { setUser } = useAuth()
   const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
 
   const loginSchema = yup.object().shape({
     email: yup.string().email('Invalid email address').required('Email is required'),
@@ -46,7 +49,7 @@ export default function LoginPage() {
       <h1 className="text-3xl font-semibold">Sign in</h1>
       <p className="mt-2 text-sm text-ink-soft">Enter your details to access your account.</p>
 
-      <form className="space-y-5" onSubmit={handleSubmit(handleUserLogin)}>
+      <form className="mt-4 space-y-5" onSubmit={handleSubmit(handleUserLogin)}>
         <div>
           <label className="field-label">Email</label>
           <input type="email" {...register("email")} placeholder="you@example.com" className="field" />
@@ -57,7 +60,22 @@ export default function LoginPage() {
             <label className="field-label !mb-0">Password</label>
             <Link href="/forgot-password" className="text-xs font-medium text-brand-600 hover:underline">Forgot password?</Link>
           </div>
-          <input type="password" {...register("password")} placeholder="••••••••" className="field" />
+          <div className="relative">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              {...register("password")}
+              placeholder="••••••••"
+              className="field pr-12"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-ink-mute transition hover:text-ink"
+            >
+              {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            </button>
+          </div>
           {errors.password?.message && <p className='text-rose-500'>{errors.password?.message}</p>}
         </div>
 

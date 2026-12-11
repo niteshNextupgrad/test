@@ -2,7 +2,7 @@ import express from "express";
 import { protect, sellerOrAdmin } from "../middleware/auth.middleware.js";
 import { getSellerDashboard } from "../controllers/seller/dashboard.controller.js";
 import { getSellerProducts, assertOwnProduct, deleteSellerProduct, getSellerOrders, updateSellerOrderStatus } from "../controllers/seller/seller.controller.js";
-import { createProduct, updateProduct } from "../controllers/admin/product.controller.js";
+import { createProduct, updateProduct, importProductsCsv } from "../controllers/admin/product.controller.js";
 import upload from "../middleware/upload.middleware.js";
 import cloudinary from "../config/cloudinary.js";
 import { Readable } from "stream";
@@ -10,6 +10,7 @@ const router=express.Router();
 router.use(protect,sellerOrAdmin);
 router.get("/dashboard",getSellerDashboard);
 router.get("/products",getSellerProducts);
+router.post("/products/import.csv",express.text({type:["text/csv","text/plain"],limit:"5mb"}),(req,_res,next)=>{req.body={csv:req.body};next();},importProductsCsv);
 router.post("/products/upload",upload.array("images",10),async(req,res)=>{
   try{
     const files=req.files||[];

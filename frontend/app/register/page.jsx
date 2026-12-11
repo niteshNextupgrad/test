@@ -1,5 +1,7 @@
 "use client"
+import { useState } from 'react';
 import Link from 'next/link';
+import { Eye, EyeOff } from 'lucide-react';
 import AuthShell from '@/components/ui/AuthShell';
 import SocialButtons from '@/components/ui/SocialButtons';
 import * as yup from 'yup';
@@ -13,6 +15,8 @@ import { useRouter } from 'next/navigation';
 export default function RegisterPage() {
   const { setUser } = useAuth();
   const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const registerSchema = yup.object().shape({
     name: yup.string().required('Full name is required'),
     email: yup.string().email('Invalid email address').required('Email is required'),
@@ -47,7 +51,7 @@ export default function RegisterPage() {
       <h1 className="text-3xl font-semibold">Create your account</h1>
       <p className="mt-2 text-sm text-ink-soft">It takes less than a minute.</p>
 
-      <form className="space-y-4" onSubmit={handleSubmit((d) => handleUserRegister(d))}>
+      <form className="mt-4 space-y-4" onSubmit={handleSubmit((d) => handleUserRegister(d))}>
         <div>
           <label className="field-label">Full name</label>
           <input type="text" {...register('name')} placeholder="John Doe" className="field" />
@@ -66,12 +70,42 @@ export default function RegisterPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="field-label">Password</label>
-            <input type="password" {...register('password')} placeholder="••••••••" className="field" />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                {...register('password')}
+                placeholder="••••••••"
+                className="field pr-12"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-ink-mute transition hover:text-ink"
+              >
+                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
+            </div>
             {errors.password?.message && <p className='text-rose-500'>{errors.password?.message}</p>}
           </div>
           <div>
             <label className="field-label">Confirm</label>
-            <input type="password" {...register('confirmPassword')} placeholder="••••••••" className="field" />
+            <div className="relative">
+              <input
+                type={showConfirm ? 'text' : 'password'}
+                {...register('confirmPassword')}
+                placeholder="••••••••"
+                className="field pr-12"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm((v) => !v)}
+                aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-ink-mute transition hover:text-ink"
+              >
+                {showConfirm ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
+            </div>
             {errors.confirmPassword?.message && <p className='text-rose-500'>{errors.confirmPassword?.message}</p>}
           </div>
         </div>

@@ -29,8 +29,13 @@ import { enforceMaintenanceMode } from './middleware/maintenance.middleware.js';
 
 
 const app = express();
+morgan.token("datetime", () =>
+  new Date().toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+  })
+);
 
-app.use(morgan('dev'));
+app.use(morgan(':datetime :method :url :status :response-time ms'));
 // CORS Configuration
 app.use(cors({
     origin: process.env.FRONTEND_URL || 'http://localhost:3000',

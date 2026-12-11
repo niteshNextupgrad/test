@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, RefreshCw, Trash2, UploadCloud, X, Package, Pencil, ImagePlus } from 'lucide-react';
 import ProductVariantManager from '@/components/admin/ProductVariantManager';
 import { toast } from 'sonner';
 import {
   getSellerProducts, createSellerProduct, updateSellerProduct,
-  deleteSellerProduct, uploadSellerImages, getCategories,
+  deleteSellerProduct, uploadSellerImages, getCategories, importSellerProductsCsv,
 } from '@/services/api';
 
 const emptyForm = () => ({ name: '', description: '', brand: '', category: '', price: '', discountedPrice: '', stock: 0, isActive: true });
@@ -35,6 +35,8 @@ export default function SellerProducts() {
   const [attributes, setAttributes] = useState([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [importingCsv, setImportingCsv] = useState(false);
+  const csvInput = useRef(null);
 
   const categoryName = categories.find((category) => String(category._id) === String(form.category))?.name || '';
   const suggestions = suggestedFields(categoryName);
@@ -53,6 +55,8 @@ export default function SellerProducts() {
   };
 
   useEffect(() => { load(); }, []);
+
+  const importCsv = async (event) => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; if (!file.name.toLowerCase().endsWith('.csv')) return toast.error('Please choose a CSV file'); setImportingCsv(true); try { const result = await importSellerProductsCsv(await file.text()); const count = result.data?.created?.length || 0; toast.success(`Imported ${count} product(s)`); if (result.data?.errors?.length) toast.warning(`${result.data.errors.length} row(s) could not be imported; review the row errors returned by the API.`); await load(); } catch (error) { toast.error(error?.response?.data?.message || error.message || 'CSV import failed'); } finally { setImportingCsv(false); } };
 
   const start = (product = null) => {
     setEditing(product);
@@ -158,7 +162,7 @@ export default function SellerProducts() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700">Catalogue</p><h1 className="mt-1 text-3xl font-bold text-gray-900">My products</h1><p className="mt-1 text-sm text-gray-500">Manage your listings, photos, sellable options and stock.</p></div>
-        <div className="flex gap-2"><button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm disabled:opacity-50"><RefreshCw size={16} className={loading ? 'animate-spin' : ''}/>Refresh</button><button onClick={() => start()} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"><Plus size={17}/>Add product</button></div>
+        <div className="flex flex-wrap gap-2"><input ref={csvInput} type="file" accept=".csv,text/csv" hidden onChange={importCsv}/><button onClick={() => csvInput.current?.click()} disabled={importingCsv} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm">{importingCsv ? 'Importing...' : 'Import CSV'}</button><button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm disabled:opacity-50"><RefreshCw size={16} className={loading ? 'animate-spin' : ''}/>Refresh</button><button onClick={() => start()} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"><Plus size={17}/>Add product</button></div>
       </div>
       <div className="grid gap-4 sm:grid-cols-3"><Stat label="My listings" value={totalItems}/><Stat label="Active listings" value={items.filter((item) => item.isActive).length}/><Stat label="Units in stock" value={items.reduce((sum, item) => sum + Number(item.stock || 0), 0)}/></div>
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">

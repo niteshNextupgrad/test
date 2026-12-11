@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 const auditLogSchema = new mongoose.Schema({
   actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
   actorRole: { type: String, default: 'anonymous' },
+  actorEmail: { type: String, default: '' },
+  actorName: { type: String, default: '' },
   action: { type: String, required: true, index: true },
   method: String,
   path: String,

@@ -23,10 +23,7 @@ import TrackedBanner from '@/components/ui/TrackedBanner';
 
 const PAGE_SIZE = 15;
 
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
+// Helpers
 function toCardProduct(product) {
   const pricing = getProductDisplayPricing(product);
   const sizes = [
@@ -95,9 +92,8 @@ function FilterSection({ title, children, defaultOpen = true }) {
           {title}
         </span>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-ink-mute transition-transform duration-200 ${
-            open ? 'rotate-180' : ''
-          }`}
+          className={`h-4 w-4 shrink-0 text-ink-mute transition-transform duration-200 ${open ? 'rotate-180' : ''
+            }`}
         />
       </button>
 
@@ -106,10 +102,7 @@ function FilterSection({ title, children, defaultOpen = true }) {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Filter panel                                                       */
-/* ------------------------------------------------------------------ */
-
+// Filter panel
 const PRICE_PRESETS = [
   { label: 'Under ₹500', min: '', max: '500' },
   { label: '₹500 – ₹1,500', min: '500', max: '1500' },
@@ -148,10 +141,9 @@ function FilterPanel({
     minPrice !== '' && maxPrice !== '' && Number(minPrice) > Number(maxPrice);
 
   const radioCircle = (active) =>
-    `flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition ${
-      active
-        ? 'border-brand-700 bg-brand-700'
-        : 'border-line bg-white group-hover:border-ink-mute'
+    `flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition ${active
+      ? 'border-brand-700 bg-brand-700'
+      : 'border-line bg-white group-hover:border-ink-mute'
     }`;
 
   return (
@@ -190,11 +182,10 @@ function FilterPanel({
         ) : (
           <div className="space-y-0.5">
             <label
-              className={`group flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-sm transition ${
-                !selectedCategory
-                  ? 'bg-sand font-medium text-ink'
-                  : 'text-ink-soft hover:bg-[#faf9f7]'
-              }`}
+              className={`group flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-sm transition ${!selectedCategory
+                ? 'bg-sand font-medium text-ink'
+                : 'text-ink-soft hover:bg-[#faf9f7]'
+                }`}
             >
               <span className="flex min-w-0 items-center gap-2.5">
                 <input
@@ -206,9 +197,8 @@ function FilterPanel({
                 />
                 <span className={radioCircle(!selectedCategory)}>
                   <span
-                    className={`h-1.5 w-1.5 rounded-full bg-white transition ${
-                      !selectedCategory ? 'scale-100' : 'scale-0'
-                    }`}
+                    className={`h-1.5 w-1.5 rounded-full bg-white transition ${!selectedCategory ? 'scale-100' : 'scale-0'
+                      }`}
                   />
                 </span>
                 <span className="truncate">All products</span>
@@ -225,11 +215,10 @@ function FilterPanel({
               return (
                 <label
                   key={category._id}
-                  className={`group flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-sm transition ${
-                    active
-                      ? 'bg-sand font-medium text-ink'
-                      : 'text-ink-soft hover:bg-[#faf9f7]'
-                  }`}
+                  className={`group flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-sm transition ${active
+                    ? 'bg-sand font-medium text-ink'
+                    : 'text-ink-soft hover:bg-[#faf9f7]'
+                    }`}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <input
@@ -241,9 +230,8 @@ function FilterPanel({
                     />
                     <span className={radioCircle(active)}>
                       <span
-                        className={`h-1.5 w-1.5 rounded-full bg-white transition ${
-                          active ? 'scale-100' : 'scale-0'
-                        }`}
+                        className={`h-1.5 w-1.5 rounded-full bg-white transition ${active ? 'scale-100' : 'scale-0'
+                          }`}
                       />
                     </span>
                     <span className="truncate">{category.name}</span>
@@ -272,7 +260,7 @@ function FilterPanel({
                 onChange={(e) => setMinPrice(e.target.value)}
                 placeholder="Min"
                 className="w-full min-w-0 bg-transparent py-2.5 pl-1 text-sm text-ink outline-none"
-                 style={{outline:"none"}}
+                style={{ outline: "none" }}
               />
             </div>
           </label>
@@ -288,7 +276,7 @@ function FilterPanel({
                 onChange={(e) => setMaxPrice(e.target.value)}
                 placeholder="Max"
                 className="w-full min-w-0 bg-transparent py-2.5 pl-1 text-sm text-ink outline-none"
-                 style={{outline:"none"}}
+                style={{ outline: "none" }}
               />
             </div>
           </label>
@@ -312,11 +300,10 @@ function FilterPanel({
                   setMinPrice(preset.min);
                   setMaxPrice(preset.max);
                 }}
-                className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
-                  active
-                    ? 'border-ink bg-ink text-white'
-                    : 'border-line bg-white text-ink-soft hover:border-ink hover:text-ink'
-                }`}
+                className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${active
+                  ? 'border-ink bg-ink text-white'
+                  : 'border-line bg-white text-ink-soft hover:border-ink hover:text-ink'
+                  }`}
               >
                 {preset.label}
               </button>
@@ -334,11 +321,10 @@ function FilterPanel({
             return (
               <label
                 key={option.label + option.value}
-                className={`group flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition ${
-                  active
-                    ? 'bg-sand font-medium text-ink'
-                    : 'text-ink-soft hover:bg-[#faf9f7]'
-                }`}
+                className={`group flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition ${active
+                  ? 'bg-sand font-medium text-ink'
+                  : 'text-ink-soft hover:bg-[#faf9f7]'
+                  }`}
               >
                 <input
                   type="radio"
@@ -349,9 +335,8 @@ function FilterPanel({
                 />
                 <span className={radioCircle(active)}>
                   <span
-                    className={`h-1.5 w-1.5 rounded-full bg-white transition ${
-                      active ? 'scale-100' : 'scale-0'
-                    }`}
+                    className={`h-1.5 w-1.5 rounded-full bg-white transition ${active ? 'scale-100' : 'scale-0'
+                      }`}
                   />
                 </span>
 
@@ -392,14 +377,12 @@ function FilterPanel({
             aria-checked={onSale}
             aria-label="Toggle on-sale products only"
             onClick={() => setOnSale(!onSale)}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-              onSale ? 'bg-brand-700' : 'bg-line'
-            }`}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${onSale ? 'bg-brand-700' : 'bg-line'
+              }`}
           >
             <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-200 ${
-                onSale ? 'left-[22px]' : 'left-0.5'
-              }`}
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-200 ${onSale ? 'left-[22px]' : 'left-0.5'
+                }`}
             />
           </button>
         </div>
@@ -408,10 +391,7 @@ function FilterPanel({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Shop content                                                       */
-/* ------------------------------------------------------------------ */
-
+// Shop content
 function ShopContent() {
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
@@ -530,8 +510,8 @@ function ShopContent() {
         if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
           setError(
             err.response?.data?.message ||
-              err.message ||
-              'Unable to load products. Please try again.'
+            err.message ||
+            'Unable to load products. Please try again.'
           );
           setProducts([]);
           setTotal(0);
@@ -573,7 +553,7 @@ function ShopContent() {
           );
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     return () => controller.abort();
   }, []);
@@ -602,8 +582,8 @@ function ShopContent() {
         if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
           setCategoryError(
             err.response?.data?.message ||
-              err.message ||
-              'Categories could not be loaded'
+            err.message ||
+            'Categories could not be loaded'
           );
         }
       } finally {
@@ -722,11 +702,12 @@ function ShopContent() {
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <a
                   href="#shop-products"
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-[#193d31] transition hover:bg-[#f2e9dc]"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#f3f4ef] px-5 py-3 text-sm font-semibold text-[#193d31] transition hover:bg-[#f2e9dc]"
                 >
                   Explore the collection
                   <ArrowRight className="h-4 w-4" />
                 </a>
+
 
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-sm font-medium text-white/80">
                   <ShoppingBag className="h-4 w-4" />
@@ -1016,11 +997,10 @@ function ShopContent() {
                     type="button"
                     onClick={() => setPage(number)}
                     aria-current={page === number ? 'page' : undefined}
-                    className={`h-8 w-8 rounded-full text-xs font-medium transition sm:h-10 sm:w-10 sm:text-sm ${
-                      page === number
-                        ? 'bg-ink text-white'
-                        : 'text-ink hover:bg-sand'
-                    }`}
+                    className={`h-8 w-8 rounded-full text-xs font-medium transition sm:h-10 sm:w-10 sm:text-sm ${page === number
+                      ? 'bg-ink text-paper'
+                      : 'text-ink hover:bg-sand'
+                      }`}
                   >
                     {number}
                   </button>

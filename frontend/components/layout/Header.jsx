@@ -18,6 +18,7 @@ import {
   getprofileData,
   getCategories,
   getCart,
+  getPublicStoreSettings,
 } from '@/services/api';
 
 import {
@@ -29,6 +30,8 @@ import useCartStore from '@/store/cart-store';
 import { usePathname, useSearchParams } from 'next/navigation';
 
 export default function Header() {
+  const [themeToggleEnabled, setThemeToggleEnabled] = useState(true);
+  useEffect(() => { let active = true; getPublicStoreSettings().then((r) => { if (active && r?.success && r.data?.allowCustomerThemeToggle === false) setThemeToggleEnabled(false); }).catch(() => {}); return () => { active = false; }; }, []);
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -287,7 +290,7 @@ export default function Header() {
 
           {/* Header Actions */}
           <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-            <ThemeToggle />
+            {themeToggleEnabled && <ThemeToggle />}
             
             {isLoggedIn && (
               <Link

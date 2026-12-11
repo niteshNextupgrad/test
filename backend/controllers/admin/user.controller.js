@@ -36,7 +36,10 @@ export const updateUser = async (req, res) => {
   try {
     const { name, email, role, isVerified } = req.body;
     if (req.params.id === req.user.id && role && role !== req.user.role) return send(res, 400, false, "You cannot change your own role");
-    if (role && !["customer", "seller", ...ADMIN_ROLES].includes(role)) return send(res, 400, false, "Invalid user role");
+    if (role && !["customer", "seller", ...ADMIN_ROLES].includes(role)) {
+      const RolePermission = (await import("../../models/role-permission.model.js")).default;
+      if (!(await RolePermission.exists({ role, isActive: { $ne: false } }))) return send(res, 400, false, "Invalid or inactive user role");
+    }
     const user = await User.findById(req.params.id);
     if (!user) return send(res, 404, false, "User not found");
     if (user.role === "superadmin" && role && role !== "superadmin") return send(res, 403, false, "A superadmin account cannot be demoted here");
@@ -112,5 +115,35 @@ export const updateCustomerStatus = async (req, res) => {
     customer.isBlocked = req.body.isBlocked;
     await customer.save();
     return send(res, 200, true, "Customer status updated", { _id: customer._id, isBlocked: customer.isBlocked, status: customer.isBlocked ? "Blocked" : customer.isVerified ? "Active" : "Inactive" });
+  } catch (error) { return send(res, 500, false, error.message); }
+};
+
+export const getCustomerSupportDetails = async (req, res) => {
+  try {
+    const customer = await User.findOne({ _id: req.params.id, role: "customer" }).select("name email mobile avatar isVerified isBlocked createdAt updatedAt").lean();
+    if (!customer) return send(res, 404, false, "Customer not found");
+    const [orders, addresses, returns, refunds, reviews] = await Promise.all([
+      Order.find({ user: customer._id }).select("orderItems totalPrice orderStatus paymentMethod isPaid paidAt createdAt deliveredAt shippingAddress statusTimeline").sort({ createdAt: -1 }).limit(100).lean(),
+      Address.find({ user: customer._id }).sort({ isDefault: -1, createdAt: -1 }).lean(),
+      (await import("../../models/return-request.model.js")).default.find({ user: customer._id }).populate("order", "totalPrice orderStatus").sort({ createdAt: -1 }).lean(),
+      (await import("../../models/refund.model.js")).default.find({ user: customer._id }).populate("order", "totalPrice orderStatus").sort({ createdAt: -1 }).lean(),
+      (await import("../../models/review.model.js")).default.find({ user: customer._id }).sort({ createdAt: -1 }).limit(50).lean(),
+    ]);
+    return send(res, 200, true, "Customer support profile loaded", { customer, orders, addresses, returns, refunds, reviews, summary: { orderCount: orders.length, totalSpent: orders.filter(o => o.orderStatus !== "CANCELLED").reduce((sum, o) => sum + Number(o.totalPrice || 0), 0) } });
+  } catch (error) { return send(res, 400, false, error.message || "Unable to load customer details"); }
+};
+
+export const updateCustomerDetails = async (req, res) => {
+  try {
+    const customer = await User.findOne({ _id: req.params.id, role: "customer" });
+    if (!customer) return send(res, 404, false, "Customer not found");
+    const { name, email, mobile, isVerified, isBlocked } = req.body || {};
+    if (name !== undefined) { const v = String(name).trim(); if (v.length < 2 || v.length > 60) return send(res, 400, false, "Name must be 2-60 characters"); customer.name = v; }
+    if (email !== undefined) { const v = String(email).trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return send(res, 400, false, "Enter a valid email"); if (await User.exists({ email: v, _id: { $ne: customer._id } })) return send(res, 409, false, "Email is already in use"); customer.email = v; }
+    if (mobile !== undefined) { const v = String(mobile).trim(); if (v && !/^[+0-9()\s-]{7,20}$/.test(v)) return send(res, 400, false, "Enter a valid phone number"); customer.mobile = v; }
+    if (typeof isVerified === "boolean") customer.isVerified = isVerified;
+    if (typeof isBlocked === "boolean") customer.isBlocked = isBlocked;
+    await customer.save();
+    return send(res, 200, true, "Customer updated", { _id: customer._id, name: customer.name, email: customer.email, mobile: customer.mobile, isVerified: customer.isVerified, isBlocked: customer.isBlocked });
   } catch (error) { return send(res, 500, false, error.message); }
 };

@@ -206,3 +206,218 @@ export const getProductStats = async (req, res) => {
     return res.json({ success: true, data: { totalProducts, activeProducts, inactiveProducts, lowStockProducts, outOfStockProducts } });
   } catch (error) { return send(res, 500, false, error.message); }
 };
+
+
+const csvCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+export const exportProductsCsv = async (_req, res) => {
+  try {
+    const products = await Product.find().populate('category', 'name').sort({ createdAt: -1 }).lean();
+    const headers = ['name','description','brand','categoryId','categoryName','price','discountedPrice','stock','imageUrls','isActive','slug'];
+    const rows = products.map(p => [p.name,p.description,p.brand,p.category?._id,p.category?.name,p.price,p.discountedPrice,p.stock,(p.images||[]).join('|'),p.isActive,p.slug]);
+    const csv = [headers, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="mystore-products.csv"');
+    return res.status(200).send(`\uFEFF${csv}`);
+  } catch (error) { return send(res, 500, false, error.message); }
+};
+
+
+export const importProductsCsv = async (req, res) => {
+  try {
+    const raw = String(req.body?.csv || "");
+
+    if (!raw.trim() || raw.length > 5_000_000) {
+      return send(res, 400, false, "Upload a CSV file smaller than 5 MB");
+    }
+
+    const parseLine = (line) => {
+      const out = [];
+      let value = "";
+      let quoted = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+
+        if (ch === '"' && line[i + 1] === '"' && quoted) {
+          value += '"';
+          i++;
+        } else if (ch === '"') {
+          quoted = !quoted;
+        } else if (ch === "," && !quoted) {
+          out.push(value);
+          value = "";
+        } else {
+          value += ch;
+        }
+      }
+
+      out.push(value);
+      return out;
+    };
+
+    const lines = raw
+      .replace(/^\uFEFF/, "")
+      .split(/\r?\n/)
+      .filter(line => line.trim());
+
+    if (lines.length < 2) {
+      return send(res, 400, false, "CSV must include a header and at least one product row");
+    }
+
+    const headers = parseLine(lines.shift()).map(h => h.trim());
+
+    const required = [
+      "name",
+      "description",
+      "brand",
+      "categoryId",
+      "price",
+      "stock",
+      "imageUrls"
+    ];
+
+    const missing = required.filter(key => !headers.includes(key));
+
+    if (missing.length) {
+      return send(res, 400, false, `Missing CSV columns: ${missing.join(", ")}`);
+    }
+
+    const created = [];
+    const skipped = [];
+    const errors = [];
+
+    // Normalize text for duplicate comparison
+    const normalize = value =>
+      String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+    // Also track products imported earlier in this same CSV
+    const importedKeys = new Set();
+
+    for (let index = 0; index < lines.length; index++) {
+      try {
+        const values = parseLine(lines[index]);
+
+        const row = Object.fromEntries(
+          headers.map((h, i) => [h, values[i] ?? ""])
+        );
+
+        const categoryId = String(row.categoryId).trim();
+        const category = await Category.findById(categoryId);
+
+        if (!category) {
+          throw new Error("Category ID was not found");
+        }
+
+        const body = {
+          name: String(row.name).trim(),
+          description: String(row.description).trim(),
+          brand: String(row.brand).trim(),
+          category: categoryId,
+          price: Number(row.price),
+          discountedPrice: row.discountedPrice
+            ? Number(row.discountedPrice)
+            : undefined,
+          stock: Number(row.stock),
+          images: String(row.imageUrls)
+            .split("|")
+            .map(x => x.trim())
+            .filter(Boolean),
+          variants: [],
+          variantGroups: []
+        };
+
+        const validation = validateProduct(body);
+
+        if (validation) {
+          throw new Error(validation);
+        }
+
+        const duplicateKey = [
+          normalize(body.name),
+          normalize(body.brand),
+          String(category._id)
+        ].join("|");
+
+        // Skip duplicate rows in the same CSV
+        if (importedKeys.has(duplicateKey)) {
+          skipped.push({
+            row: index + 2,
+            name: body.name,
+            reason: "Duplicate row in this CSV"
+          });
+
+          continue;
+        }
+
+        // Check existing products belonging to this seller
+        const existingProduct = await Product.findOne({
+          seller: req.user.id,
+          category: category._id,
+          name: {
+            $regex: `^${body.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+            $options: "i"
+          },
+          brand: {
+            $regex: `^${body.brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+            $options: "i"
+          }
+        }).select("_id");
+
+        if (existingProduct) {
+          skipped.push({
+            row: index + 2,
+            name: body.name,
+            reason: "Product already exists for this seller"
+          });
+
+          continue;
+        }
+
+        const base = slugify(body.name);
+        let slug = base;
+        let suffix = 1;
+
+        while (await Product.exists({ slug })) {
+          slug = `${base}-${suffix++}`;
+        }
+
+        const product = await Product.create({
+          ...body,
+          slug,
+          category: category._id,
+          seller: req.user.id,
+          isActive: row.isActive?.toLowerCase() !== "false",
+          isAvailable: true
+        });
+
+        importedKeys.add(duplicateKey);
+
+        created.push({
+          row: index + 2,
+          id: product._id,
+          name: product.name
+        });
+
+      } catch (error) {
+        errors.push({
+          row: index + 2,
+          message: error.message
+        });
+      }
+    }
+
+    return res.status(errors.length ? 207 : 201).json({
+      success: true,
+      message: `Imported ${created.length}, skipped ${skipped.length} duplicates, ${errors.length} errors.`,
+      data: {
+        created,
+        skipped,
+        errors
+      }
+    });
+
+  } catch (error) {
+    return send(res, 500, false, error.message);
+  }
+};
+

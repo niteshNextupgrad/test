@@ -15,7 +15,7 @@ import {
   CalendarDays,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { getAdminCustomers, updateAdminCustomerStatus } from '@/services/api';
+import { getAdminCustomers, updateAdminCustomerStatus, getAdminCustomerSupportDetails, updateAdminCustomerDetails } from '@/services/api';
 import AdminDataTable from '@/components/admin/AdminDataTable';
 
 
@@ -29,6 +29,11 @@ export default function CustomersPage() {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [supportDetails, setSupportDetails] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState(false);
+  const [customerForm, setCustomerForm] = useState({ name: '', email: '', mobile: '' });
+  const [savingCustomer, setSavingCustomer] = useState(false);
 
   const loadCustomers = async () => {
     setLoading(true);
@@ -72,6 +77,21 @@ export default function CustomersPage() {
       {status}
     </span>
   );
+
+  const openCustomerDetails = async (customer) => {
+    setSelectedCustomer(customer); setSupportDetails(null); setEditingCustomer(false); setDetailsLoading(true);
+    try { const response = await getAdminCustomerSupportDetails(customer._id || customer.id); if (!response?.success) throw new Error(response?.message || 'Unable to load support details'); setSupportDetails(response.data); setCustomerForm({ name: response.data.customer.name || '', email: response.data.customer.email || '', mobile: response.data.customer.mobile || '' }); }
+    catch (error) { toast.error(error?.response?.data?.message || error.message || 'Unable to load support details'); }
+    finally { setDetailsLoading(false); }
+  };
+
+  const saveCustomerDetails = async () => {
+    if (!selectedCustomer) return; setSavingCustomer(true);
+    try { const response = await updateAdminCustomerDetails(selectedCustomer._id || selectedCustomer.id, customerForm); if (!response?.success) throw new Error(response?.message || 'Unable to update customer');
+      setCustomers(old => old.map(item => item.id === selectedCustomer.id ? { ...item, ...response.data, phone: response.data.mobile || '—' } : item));
+      setSupportDetails(old => old ? { ...old, customer: { ...old.customer, ...response.data } } : old); setSelectedCustomer(old => old ? { ...old, ...response.data } : old); setEditingCustomer(false); toast.success('Customer details updated');
+    } catch (error) { toast.error(error?.response?.data?.message || error.message || 'Unable to update customer'); } finally { setSavingCustomer(false); }
+  };
 
   const toggleCustomerStatus = async (customer) => {
     const nextBlocked = customer.status !== 'Blocked';
@@ -180,7 +200,7 @@ export default function CustomersPage() {
               searchable: false,
               render: (customer) => (
                 <button
-                  onClick={() => setSelectedCustomer(customer)}
+                  onClick={() => openCustomerDetails(customer)}
                   className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800"
                 >
                   <Eye size={15} /> View details
@@ -193,7 +213,7 @@ export default function CustomersPage() {
       {/* Customer Details Modal */}
       {selectedCustomer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
-          <div className="my-6 w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl">
+          <div className="my-6 w-full max-w-4xl rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-bold text-gray-900">
@@ -205,7 +225,7 @@ export default function CustomersPage() {
               </div>
 
               <button
-                onClick={() => setSelectedCustomer(null)}
+                onClick={() => { setSelectedCustomer(null); setSupportDetails(null); setEditingCustomer(false); }}
                 className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
               >
                 <X size={20} />
@@ -265,6 +285,24 @@ export default function CustomersPage() {
                 </div>
               </div>
 
+              {detailsLoading && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Loading orders, addresses and support history...</p>}
+              {supportDetails && (
+                <div className="space-y-4 border-t border-gray-100 pt-5">
+                  <div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-gray-900">Customer account details</h3><button onClick={() => setEditingCustomer(v => !v)} className="rounded-lg border px-3 py-2 text-xs font-semibold">{editingCustomer ? 'Cancel edit' : 'Edit details'}</button></div>
+                  {editingCustomer ? <div className="grid gap-3 sm:grid-cols-3">
+                    {[['name','Full name'],['email','Email address'],['mobile','Mobile number']].map(([key,label]) => <label key={key} className="text-xs font-medium text-gray-500">{label}<input value={customerForm[key]} onChange={e => setCustomerForm(old => ({...old,[key]:e.target.value}))} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900" /></label>)}
+                    <div className="sm:col-span-3"><button disabled={savingCustomer} onClick={saveCustomerDetails} className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{savingCustomer ? 'Saving...' : 'Save customer details'}</button></div>
+                  </div> : null}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border p-3"><p className="text-xs font-semibold text-gray-500">Saved addresses ({supportDetails.addresses?.length || 0})</p>{(supportDetails.addresses || []).map((a,i)=><p key={a._id || i} className="mt-2 text-sm text-gray-700">{[a.address,a.city,a.state,a.postalCode,a.country].filter(Boolean).join(', ')} {a.isDefault ? '• Default' : ''}</p>)}</div>
+                    <div className="rounded-xl border p-3"><p className="text-xs font-semibold text-gray-500">Support history</p><p className="mt-2 text-sm text-gray-700">Returns: {supportDetails.returns?.length || 0} · Refunds: {supportDetails.refunds?.length || 0} · Reviews: {supportDetails.reviews?.length || 0}</p>{(supportDetails.returns || []).slice(0,3).map(r=><p key={r._id} className="mt-1 text-xs text-gray-500">Return · {r.status} · {new Date(r.createdAt).toLocaleDateString('en-IN')}</p>)}{(supportDetails.refunds || []).slice(0,3).map(r=><p key={r._id} className="mt-1 text-xs text-gray-500">Refund · {r.status} · ₹{Number(r.amount || 0).toLocaleString('en-IN')}</p>)}</div>
+                  </div>
+                  <div className="rounded-xl border"><div className="border-b px-4 py-3"><h3 className="font-semibold text-gray-900">Order history ({supportDetails.orders?.length || 0})</h3></div>
+                    {(supportDetails.orders || []).length ? <div className="max-h-64 overflow-auto">{supportDetails.orders.map(order=><div key={order._id} className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 last:border-0"><div><p className="text-sm font-semibold text-gray-900">#{String(order._id).slice(-8).toUpperCase()} · {order.orderItems?.length || 0} item(s)</p><p className="mt-1 text-xs text-gray-500">{new Date(order.createdAt).toLocaleString('en-IN')} · {order.paymentMethod} · {order.isPaid ? 'Paid' : 'Payment pending'}</p><p className="mt-1 text-xs text-gray-500">{(order.orderItems || []).map(item=>`${item.name} × ${item.quantity}`).join(', ')}</p></div><div className="text-right"><p className="font-semibold text-gray-900">₹{Number(order.totalPrice || 0).toLocaleString('en-IN')}</p><span className="text-xs font-semibold text-emerald-700">{order.orderStatus}</span></div></div>)}</div> : <p className="p-4 text-sm text-gray-500">No orders found for this customer.</p>}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-5">
                 <div className="rounded-xl bg-gray-50 p-4">
                   <p className="text-xs text-gray-500">Total Orders</p>
@@ -296,7 +334,7 @@ export default function CustomersPage() {
               </button>
 
               <button
-                onClick={() => setSelectedCustomer(null)}
+                onClick={() => { setSelectedCustomer(null); setSupportDetails(null); setEditingCustomer(false); }}
                 className="rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-800"
               >
                 Close

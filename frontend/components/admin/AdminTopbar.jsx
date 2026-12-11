@@ -28,6 +28,7 @@ export default function AdminTopbar({
     const [profileOpen, setProfileOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [loggingOut, setLoggingOut] = useState(false);
+    const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
     const name = user?.name || 'Administrator';
     const role = (user?.role || 'Admin').replaceAll('_', ' ');
@@ -189,7 +190,7 @@ export default function AdminTopbar({
                                 <div className="my-1 border-t border-gray-100" />
 
                                 <button
-                                    onClick={handleLogout}
+                                    onClick={() => { setProfileOpen(false); setLogoutConfirmOpen(true); }}
                                     disabled={loggingOut}
                                     className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
                                 >
@@ -205,6 +206,16 @@ export default function AdminTopbar({
 
             </div>
 
+            {logoutConfirmOpen && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="admin-logout-title">
+                    <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+                        <div className="mb-4 grid h-11 w-11 place-items-center rounded-full bg-rose-50 text-rose-600"><LogOut size={20}/></div>
+                        <h2 id="admin-logout-title" className="text-lg font-bold text-gray-900">Sign out of admin?</h2>
+                        <p className="mt-2 text-sm text-gray-500">You will need to sign in again to access the administration area.</p>
+                        <div className="mt-6 flex justify-end gap-2"><button onClick={() => setLogoutConfirmOpen(false)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700">Stay signed in</button><button onClick={async () => { setLogoutConfirmOpen(false); await handleLogout(); }} disabled={loggingOut} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{loggingOut ? 'Signing out...' : 'Sign out'}</button></div>
+                    </div>
+                </div>
+            )}
         </header>
     );
 }

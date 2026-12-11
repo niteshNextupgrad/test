@@ -186,6 +186,7 @@ const DEFAULT_SETTINGS = [
   ['shippingFee', 99, 'Shipping fee', 'commerce'], ['freeShippingThreshold', 500, 'Free shipping threshold', 'commerce'],
   ['returnWindowDays', 30, 'Return window (days)', 'commerce'],
   ['maintenanceMode', false, 'Maintenance mode', 'general'], ['allowGuestNewsletter', true, 'Allow newsletter subscriptions', 'marketing'],
+  ['allowCustomerThemeToggle', true, 'Allow customers to change site appearance', 'storefront'],
 ];
 export const getStoreSettings = async (_req, res) => {
   try {
@@ -205,7 +206,7 @@ export const updateStoreSettings = async (req, res) => {
       if (['storeName', 'supportEmail', 'supportPhone'].includes(key) && typeof value !== 'string') return fail(res, 400, `Invalid value for ${key}`);
       if (key === 'supportEmail' && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return fail(res, 400, 'Support email is invalid');
       if (key === 'storeName' && (!value.trim() || value.length > 80)) return fail(res, 400, 'Store name must contain 1-80 characters');
-      if (['maintenanceMode', 'allowGuestNewsletter'].includes(key) && typeof value !== 'boolean') return fail(res, 400, `Invalid value for ${key}`);
+      if (['maintenanceMode', 'allowGuestNewsletter', 'allowCustomerThemeToggle'].includes(key) && typeof value !== 'boolean') return fail(res, 400, `Invalid value for ${key}`);
       if (key === 'currency' && value !== 'INR') return fail(res, 400, 'Only INR is currently supported by the checkout and payment gateway');
       await StoreSetting.updateOne({ key }, { $set: { value, ...meta, updatedBy: req.user.id } }, { upsert: true });
     }
@@ -251,6 +252,42 @@ export const adminSendNewsletter = async (req, res) => {
 };
 export const adminDeleteNewsletter = async (req, res) => { try { const item = await NewsletterSubscriber.findByIdAndDelete(req.params.id); if (!item) return fail(res, 404, 'Subscriber not found'); return ok(res, null, 'Subscriber deleted'); } catch (e) { return fail(res, 500, e.message); } };
 
+// Custom admin role lifecycle. Built-in and superadmin roles are protected.
+const BUILT_IN_ROLES = ['admin', 'superadmin', 'product_manager', 'order_manager', 'support_staff', 'marketing_manager'];
+const ALL_ROLE_PERMISSIONS = ['dashboard.view', 'products.manage', 'categories.manage', 'brands.manage', 'inventory.manage', 'orders.manage', 'customers.manage', 'reviews.manage', 'returns.manage', 'refunds.manage', 'campaigns.manage', 'banners.manage', 'newsletter.manage', 'coupons.manage', 'reports.view', 'settings.manage', 'payments.manage'];
+export const createAdminRole = async (req, res) => {
+  try {
+    const name = String(req.body?.role || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    const label = String(req.body?.label || '').trim();
+    const permissions = req.body?.permissions || ['dashboard.view'];
+    if (!/^[a-z][a-z0-9_]{2,39}$/.test(name) || BUILT_IN_ROLES.includes(name) || !label || label.length > 60) return fail(res, 400, 'Use a unique role key and a display name (2-60 characters)');
+    if (!Array.isArray(permissions) || permissions.some(p => !ALL_ROLE_PERMISSIONS.includes(p))) return fail(res, 400, 'Invalid permissions');
+    if (await RolePermission.exists({ role: name })) return fail(res, 409, 'Role already exists');
+    const item = await RolePermission.create({ role: name, label, isSystem: false, isActive: true, permissions: [...new Set(permissions)], updatedBy: req.user.id });
+    return ok(res, item, 'Role created', 201);
+  } catch (e) { return fail(res, 500, e.message); }
+};
+export const renameAdminRole = async (req, res) => {
+  try {
+    const item = await RolePermission.findOne({ role: req.params.role });
+    if (!item || ['admin', 'superadmin'].includes(item.role)) return fail(res, 404, 'Protected administrator role cannot be renamed');
+    const label = String(req.body?.label || '').trim();
+    if (label.length < 2 || label.length > 60) return fail(res, 400, 'Role name must be 2-60 characters');
+    item.label = label; item.updatedBy = req.user.id; await item.save(); return ok(res, item, 'Role name updated');
+  } catch (e) { return fail(res, 500, e.message); }
+};
+export const deleteAdminRole = async (req, res) => {
+  try {
+    const role = String(req.params.role || '').toLowerCase();
+    const item = await RolePermission.findOne({ role });
+    if (!item || ['admin', 'superadmin'].includes(role)) return fail(res, 404, 'Protected administrator role cannot be deleted');
+    const UserModel = (await import('../models/user.model.js')).default;
+    const assigned = await UserModel.countDocuments({ role });
+    if (assigned) return fail(res, 409, `This role is assigned to ${assigned} account(s). Reassign those users before deleting it.`, { assigned });
+    item.isActive = false; item.updatedBy = req.user.id; await item.save(); return ok(res, null, 'Role deleted. It is now inactive and cannot be assigned.');
+  } catch (e) { return fail(res, 500, e.message); }
+};
+
 // Role permission matrix (superadmin only for mutation)
 export const getRolePermissions = async (_req, res) => {
   try {
@@ -261,8 +298,9 @@ export const getRolePermissions = async (_req, res) => {
       support_staff: ['dashboard.view', 'customers.manage', 'orders.manage', 'returns.manage', 'refunds.manage', 'reviews.manage'],
       marketing_manager: ['dashboard.view', 'campaigns.manage', 'banners.manage', 'newsletter.manage', 'coupons.manage', 'reports.view'],
     };
-    const items = await Promise.all(Object.entries(defaults).map(async ([role, permissions]) => RolePermission.findOneAndUpdate({ role }, { $setOnInsert: { permissions } }, { upsert: true, new: true })));
-    return ok(res, items);
+    const items = await Promise.all(Object.entries(defaults).map(async ([role, permissions]) => { let item = await RolePermission.findOne({ role }); if (!item) item = await RolePermission.create({ role, permissions, label: role.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase()), isSystem: true, isActive: true }); return item; }));
+    const custom = await RolePermission.find({ role: { $nin: Object.keys(defaults) }, isActive: true }).sort({ label: 1 });
+    return ok(res, [...items.filter(item => item.isActive !== false), ...custom]);
   } catch (e) { return fail(res, 500, e.message); }
 };
 export const updateRolePermissions = async (req, res) => {
@@ -270,7 +308,7 @@ export const updateRolePermissions = async (req, res) => {
     const { role, permissions } = req.body;
     const allowedRoles = ['admin', 'product_manager', 'order_manager', 'support_staff', 'marketing_manager'];
     const allowedPermissions = ['dashboard.view', 'products.manage', 'categories.manage', 'brands.manage', 'inventory.manage', 'orders.manage', 'customers.manage', 'reviews.manage', 'returns.manage', 'refunds.manage', 'campaigns.manage', 'banners.manage', 'newsletter.manage', 'coupons.manage', 'reports.view', 'settings.manage', 'payments.manage'];
-    if (!allowedRoles.includes(role) || !Array.isArray(permissions) || permissions.some((p) => !allowedPermissions.includes(p))) return fail(res, 400, 'Invalid role or permission list');
+    if (!Array.isArray(permissions) || permissions.some((p) => !allowedPermissions.includes(p)) || !(await RolePermission.exists({ role, isActive: { $ne: false } }))) return fail(res, 400, 'Invalid role or permission list');
     const item = await RolePermission.findOneAndUpdate({ role }, { $set: { permissions: [...new Set(permissions)], updatedBy: req.user.id } }, { new: true, upsert: true });
     return ok(res, item, 'Role permissions updated');
   } catch (e) { return fail(res, 500, e.message); }

@@ -1,10 +1,10 @@
 import express from "express";
 import { protect, admin, superadmin } from "../../middleware/auth.middleware.js";
 import { authorizeAdminPermission } from "../../middleware/role-permission.middleware.js";
-import { adminGetReturns, adminUpdateReturn, adminGetRefunds, adminUpdateRefund, getAuditLogs, getStoreSettings, updateStoreSettings, adminGetNewsletter, adminDeleteNewsletter, adminSendNewsletter, getRolePermissions, updateRolePermissions, getMyRolePermissions } from "../../controllers/commerce-workflow.controller.js";
-import { getUsers, getUser, updateUser, deleteUser, getCustomers, updateCustomerStatus } from "../../controllers/admin/user.controller.js";
+import { adminGetReturns, adminUpdateReturn, adminGetRefunds, adminUpdateRefund, getAuditLogs, getStoreSettings, updateStoreSettings, adminGetNewsletter, adminDeleteNewsletter, adminSendNewsletter, getRolePermissions, updateRolePermissions, getMyRolePermissions, createAdminRole, renameAdminRole, deleteAdminRole } from "../../controllers/commerce-workflow.controller.js";
+import { getUsers, getUser, updateUser, deleteUser, getCustomers, updateCustomerStatus, getCustomerSupportDetails, updateCustomerDetails } from "../../controllers/admin/user.controller.js";
 import { getAdminReviews, updateAdminReviewStatus } from "../../controllers/admin/review.controller.js";
-import { getProducts, createProduct, updateProduct, deleteProduct, updateProductStock, getProductStats } from "../../controllers/admin/product.controller.js";
+import { getProducts, createProduct, updateProduct, deleteProduct, updateProductStock, getProductStats, exportProductsCsv, importProductsCsv } from "../../controllers/admin/product.controller.js";
 import { getCategories, createCategory, updateCategory, deleteCategory } from "../../controllers/admin/category.controller.js";
 import { getBrands, createBrand, updateBrand, deleteBrand } from "../../controllers/admin/brand.controller.js";
 import { getOrders, getOrder } from "../../controllers/admin/order.controller.js";
@@ -33,6 +33,8 @@ router.get("/dashboard", async (_req, res) => {
 });
 
 router.get("/customers", getCustomers);
+router.get("/customers/:id/support", getCustomerSupportDetails);
+router.put("/customers/:id", updateCustomerDetails);
 router.patch("/customers/:id/status", updateCustomerStatus);
 router.get("/reviews", getAdminReviews);
 router.patch("/reviews/:id/status", updateAdminReviewStatus);
@@ -44,6 +46,8 @@ router.put("/users/:id", superadmin, updateUser);
 router.delete("/users/:id", superadmin, deleteUser);
 
 router.get("/products/stats", getProductStats);
+router.get("/products/export.csv", exportProductsCsv);
+router.post("/products/import.csv", express.text({ type: ["text/csv", "text/plain"], limit: "5mb" }), (req, _res, next) => { req.body = { csv: req.body }; next(); }, importProductsCsv);
 
 router.post("/products/upload", upload.array("images", 10), uploadImages);
 router.post("/products/upload-single", upload.single("image"), uploadImage);
@@ -89,6 +93,9 @@ router.post("/newsletter/send", adminSendNewsletter);
 router.delete("/newsletter/:id", adminDeleteNewsletter);
 router.get("/role-permissions", superadmin, getRolePermissions);
 router.put("/role-permissions", superadmin, updateRolePermissions);
+router.post("/roles", superadmin, createAdminRole);
+router.patch("/roles/:role", superadmin, renameAdminRole);
+router.delete("/roles/:role", superadmin, deleteAdminRole);
 
 router.get("/reports/summary", async (_req, res) => {
   try {

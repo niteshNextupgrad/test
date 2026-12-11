@@ -229,3 +229,17 @@ export const getMyNotifications = async () => (await api.get('/notifications')).
 export const markNotificationRead = async (id) => (await api.patch(`/notifications/${id}/read`)).data;
 export const markAllNotificationsRead = async () => (await api.patch('/notifications/read-all')).data;
 export const savePushSubscription = async (subscription) => (await api.post('/notifications/push-subscriptions', subscription)).data;
+
+
+// Customer support console
+export const getAdminCustomerSupportDetails = async (id) => (await api.get(`/admin/customers/${id}/support`)).data;
+export const updateAdminCustomerDetails = async (id, payload) => (await api.put(`/admin/customers/${id}`, payload)).data;
+
+export const createAdminRole = async (payload) => (await api.post('/admin/roles', payload)).data;
+export const renameAdminRole = async (role, payload) => (await api.patch(`/admin/roles/${encodeURIComponent(role)}`, payload)).data;
+export const deleteAdminRole = async (role) => (await api.delete(`/admin/roles/${encodeURIComponent(role)}`)).data;
+
+export const importAdminProductsCsv = async (csv) => (await api.post('/admin/products/import.csv', csv, { headers: { 'Content-Type': 'text/csv' } })).data;
+export const exportAdminProductsCsv = async () => (await api.get('/admin/products/export.csv', { responseType: 'blob' })).data;
+
+export const importSellerProductsCsv = async (csv) => (await api.post('/seller/products/import.csv', csv, { headers: { 'Content-Type': 'text/csv' } })).data;

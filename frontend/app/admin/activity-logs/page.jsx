@@ -61,7 +61,7 @@ export default function ActivityLogsPage() {
         emptyMessage="No write events have been recorded yet."
         columns={[
           { key: "createdAt", label: "Time", value: dateValue, render: (row) => <span className="whitespace-nowrap text-xs text-slate-500">{row.createdAt ? new Date(row.createdAt).toLocaleString("en-IN") : "—"}</span> },
-          { key: "actor", label: "Actor", value: (row) => row.actor?.name || row.actor?.email || row.actorRole || "Anonymous", render: (row) => <div><p className="font-semibold text-slate-800">{row.actor?.name || "Anonymous"}</p><p className="mt-1 text-xs text-slate-400">{row.actor?.email || row.actorRole || "Unknown role"}</p></div> },
+          { key: "actor", label: "Actor", value: (row) => row.actor?.name || row.actor?.email || row.actorRole || "Anonymous", render: (row) => <div><p className="font-semibold text-slate-800">{row.actor?.name || row.actorName || "Unknown user"}</p><p className="mt-1 text-xs text-slate-400">{row.actor?.email || row.actorEmail || row.actorRole || "Unknown role"}</p></div> },
           { key: "method", label: "Action", render: (row) => <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700">{row.method || "—"}</span> },
           { key: "path", label: "Route", render: (row) => <span className="block max-w-[300px] truncate font-mono text-xs text-slate-600" title={row.path}>{row.path || "—"}</span> },
           { key: "statusCode", label: "Result", value: (row) => row.statusCode, render: (row) => <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${row.statusCode < 400 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>{row.statusCode || "—"}</span> },

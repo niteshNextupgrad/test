@@ -299,7 +299,7 @@ function CheckoutContent() {
             <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${paymentMethod === 'COD' ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-line hover:border-ink/40'}`}><input type="radio" name="paymentMethod" value="COD" checked={paymentMethod === 'COD'} onChange={() => setPaymentMethod('COD')} className="mt-1 accent-[#24543f]" /><Banknote className="h-5 w-5 text-brand-700" /><span><strong className="block text-sm">Cash on delivery</strong><span className="mt-1 block text-xs text-ink-mute">Pay when your order arrives</span></span></label>
             <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${paymentMethod === 'ONLINE' ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-line hover:border-ink/40'}`}><input type="radio" name="paymentMethod" value="ONLINE" checked={paymentMethod === 'ONLINE'} onChange={() => setPaymentMethod('ONLINE')} className="mt-1 accent-[#24543f]" /><CreditCard className="h-5 w-5 text-brand-700" /><span><strong className="block text-sm">Online payment</strong><span className="mt-1 block text-xs text-ink-mute">Cards, UPI and net banking via Razorpay</span></span></label>
           </div>
-          {paymentMethod === 'ONLINE' && <p className="mt-4 rounded-lg bg-blue-50 p-3 text-xs text-blue-800">Online payments require Razorpay test/live credentials in the backend environment.</p>}
+          {/* {paymentMethod === 'ONLINE' && <p className="mt-4 rounded-lg bg-blue-50 p-3 text-xs text-blue-800">Online payments require Razorpay test/live credentials in the backend environment.</p>} */}
         </section>
       </div>
 

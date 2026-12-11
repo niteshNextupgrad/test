@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { sendPasswordResetEmail, sendWelcomeEmail } from "../utils/email.service.js";
+import AuditLog from "../models/audit-log.model.js";
 
 // Cookie options
 const cookieOptions = {
@@ -134,6 +135,7 @@ export const login = async (req, res) => {
 
     // Generate access and refresh tokens and set cookies
     await setTokenCookies(res, user);
+    AuditLog.create({ actor: user._id, actorRole: user.role, actorEmail: user.email, actorName: user.name, action: "LOGIN", method: "POST", path: req.originalUrl, resource: "auth", statusCode: 200, ip: req.ip, userAgent: req.get("user-agent") || "", details: { event: "login" } }).catch(() => {});
 
     // Return only required user information
     const userData = {
@@ -351,6 +353,7 @@ export const logout = async (req, res) => {
       maxAge: 0
     });
 
+    AuditLog.create({ actor: req.user.id, actorRole: req.user.role, actorEmail: req.user.email || "", actorName: req.user.name || "", action: "LOGOUT", method: "POST", path: req.originalUrl, resource: "auth", statusCode: 200, ip: req.ip, userAgent: req.get("user-agent") || "", details: { event: "logout" } }).catch(() => {});
     return sendResponse(res, 200, true, "Logged out successfully");
   } catch (error) {
     return sendResponse(res, 500, false, error.message);
